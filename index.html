@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="تدقيق الفنادق">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>التدقيق التشغيلي للفنادق</title>
+<meta name="description" content="أداة تفاعلية لتدقيق وتقييم تشغيل الفنادق أثناء مقابلة المسؤولين والجولة الميدانية. يجيب المدقق على أسئلة كل قسم بأزرار سريعة، ويفحص الغرف بدرجات من 1 إلى 5، ويسجل المؤشرات والمشكلات، وتحسب الأداة درجة كل قسم والنتيجة النهائية من 100 تلقائياً. تشبه قائمة فحص أو نموذج تدقيق ميداني على الجوال أو الآيباد.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1f4b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+/* VOICE work: a field inspector's tool, calm and fast
+   IDEA the auditor's clipboard: one card per question, a stamp per answer
+   PICTURE the live score dial and department bars on the result tab; the question list itself while auditing
+   COLOUR oxford blue band, white panels, green/amber/red for answers only, magenta for focus
+   TYPE IBM Plex Sans Arabic throughout
+   LAYOUT top bar + tabs; departments as a side rail on laptop, a scrolling chip row on phone */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--pn:light-dark(#fff,#0f1b3d);--ink:light-dark(#0b1630,#e8ecf6);--mut:light-dark(#5a6683,#9aa6c4);--ln:light-dark(#dde3ef,#22305a);--blue:#0b1f4b;--acc:#e0115f;--g:light-dark(#0f8a4b,#3ccf83);--a:light-dark(#b7791f,#f0b54a);--r:light-dark(#c62828,#ff6b6b);--gs:light-dark(#e3f5ea,#123326);--as:light-dark(#fdf1dc,#3a2c10);--rs:light-dark(#fde5e5,#3d1518)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI","IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:9px 10px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.btn{min-height:44px;border:1px solid var(--ln);background:var(--pn);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:500}
+.btn.pri{background:var(--blue);color:#fff;border-color:var(--blue)}
+.mut{color:var(--mut)}
+[hidden]{display:none!important}
+button,label,select,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.top{padding-top:max(12px,env(safe-area-inset-top))!important}
+main{padding-bottom:max(80px,env(safe-area-inset-bottom))!important}
+.ph{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.thumb{position:relative}.thumb img{width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--ln);cursor:zoom-in;background:var(--ln)}.thumb button{position:absolute;top:-6px;left:-6px;width:28px;height:28px;border-radius:50%;border:0;background:var(--r);color:#fff;font-weight:700;cursor:pointer}
+.pbtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border:1px dashed var(--mut);border-radius:10px;cursor:pointer;font-size:14px;color:var(--mut);margin-top:8px}
+#view{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}#view img{max-width:100%;max-height:100%;border-radius:8px}
+.banner{background:var(--as);border:1px solid var(--a);border-radius:12px;padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ans button{min-height:50px!important;font-size:15px!important}
+@media print{.top .tabs,#saved{display:none}.top{position:static}body{background:#fff;color:#000}.pn{break-inside:avoid}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--blue);color:#fff;padding:12px max(16px,3vw) 0;position:sticky;top:0;z-index:5}
+.top .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:20px;line-height:1.2;margin:0;flex:1 1 200px}
+.top h1 small{display:block;font-size:13px;font-weight:400;opacity:.8}
+.chip{background:rgba(255,255,255,.14);border-radius:999px;padding:4px 12px;font-size:14px;white-space:nowrap}
+.chip b{font-size:18px}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+.tabs button{flex:none;background:none;border:0;color:#cfd8ee;padding:10px 14px;min-height:44px;border-bottom:3px solid transparent;cursor:pointer;font-weight:500}
+.tabs button.on{color:#fff;border-bottom-color:var(--acc)}
+main{padding:16px max(16px,3vw) 80px;max-width:1240px;margin:0 auto}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+label.f{display:block;font-size:14px;color:var(--mut)}
+label.f span{display:block;margin-bottom:4px}
+h2{font-size:22px;margin:0 0 10px;line-height:1.2}
+h3{font-size:17px;margin:18px 0 8px}
+.note{font-size:13px;color:var(--mut)}
+#saved{font-size:13px;opacity:.85}
+</style>
+<header class="top">
+  <div class="row">
+    <h1 id="ttl">التدقيق التشغيلي للفنادق<small id="sub">ابدأ ببيانات الزيارة</small></h1>
+    <span class="chip">النتيجة <b id="tscore">–</b></span>
+    <span class="chip">الإنجاز <b id="tprog">0%</b></span>
+    <span class="chip" id="net">بدون نت</span>
+    <span id="saved"></span>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="setup" class="on">بيانات الزيارة</button>
+    <button data-tab="q">الأسئلة</button>
+    <button data-tab="rooms">فحص الوحدات</button>
+    <button data-tab="kpi">المؤشرات</button>
+    <button data-tab="iss">المشكلات</button>
+    <button data-tab="res">النتيجة</button>
+  </nav>
+</header>
+<style>
+.qwrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}
+.rail{position:sticky;top:130px;display:flex;flex-direction:column;gap:6px}
+.rail button{display:flex;justify-content:space-between;gap:8px;text-align:start;border:1px solid var(--ln);background:var(--pn);border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer}
+.rail button.on{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.rail small{color:var(--mut);white-space:nowrap}
+.bar{height:4px;background:var(--ln);border-radius:4px;margin-top:4px}.bar i{display:block;height:100%;background:var(--g);border-radius:4px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tog{display:inline-flex;border:1px solid var(--ln);border-radius:10px;overflow:hidden}
+.tog button{border:0;background:var(--pn);padding:8px 12px;min-height:40px;cursor:pointer}
+.tog button.on{background:var(--blue);color:#fff}
+.sub{font-weight:700;margin:18px 0 6px;font-size:16px}
+.ev{font-size:13px;color:var(--mut);margin:-2px 0 8px}
+.q{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:8px}
+.q.v2{border-inline-start:4px solid var(--g)}.q.v1{border-inline-start:4px solid var(--a)}.q.v0{border-inline-start:4px solid var(--r)}.q.vna{opacity:.6}
+.qt{display:flex;gap:8px;align-items:flex-start}
+.qt p{margin:0;flex:1}
+.qn{color:var(--mut);font-size:13px;white-space:nowrap;padding-top:2px}
+.bd{font-size:12px;border-radius:6px;padding:1px 6px;white-space:nowrap;margin-inline-start:4px}
+.bd.c{background:var(--rs);color:var(--r);font-weight:700}.bd.s{background:var(--ln);color:var(--mut)}
+.ans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.ans button{min-height:44px;border-radius:9px;border:1px solid var(--ln);background:var(--bg);cursor:pointer;font-size:14px;font-weight:500;padding:4px}
+.ans button[data-v="2"].on{background:var(--g);border-color:var(--g);color:#fff}
+.ans button[data-v="1"].on{background:var(--a);border-color:var(--a);color:#fff}
+.ans button[data-v="0"].on{background:var(--r);border-color:var(--r);color:#fff}
+.ans button[data-v="na"].on{background:var(--mut);border-color:var(--mut);color:#fff}
+.more{margin-top:8px}
+.more summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:32px}
+.more .grid2{margin-top:6px}
+@media(max-width:820px){.qwrap{grid-template-columns:1fr}.rail{position:static;flex-direction:row;overflow-x:auto;padding-bottom:4px}.rail button{flex:none;min-width:150px}}
+</style>
+<main id="v-setup"></main>
+<main id="v-q" hidden><div class="qwrap"><nav class="rail" id="rail"></nav><section id="qlist"></section></div></main>
+<style>
+.rm{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:12px}
+.rmh{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;align-items:end}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--ln)}
+.st{display:inline-flex;gap:4px}
+.st button{width:40px;height:40px;border-radius:8px;border:1px solid var(--ln);background:var(--bg);cursor:pointer;font-weight:700}
+.st button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.leg{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px}
+.big{font-size:clamp(32px,6vw,52px);font-weight:700;line-height:1.05}
+.kp{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--ln)}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--ln);display:inline-block}
+.dot.g{background:var(--g)}.dot.a{background:var(--a)}.dot.r{background:var(--r)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px;border-bottom:1px solid var(--ln);text-align:start;vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:500}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mut)}}
+</style>
+<main id="v-rooms" hidden></main>
+<main id="v-kpi" hidden></main>
+<main id="v-iss" hidden></main>
+<style>
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px;align-items:start}
+.dial{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.dial svg{width:min(240px,70vw);height:auto}
+.cls{font-size:20px;font-weight:700}
+.dr{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.2em;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--ln);font-size:15px}
+.dr .tr{height:14px;background:var(--ln);border-radius:7px;overflow:hidden}.dr .tr i{display:block;height:100%}
+.dr b{text-align:end;white-space:nowrap}
+.warn{background:var(--rs);color:var(--r);border-radius:10px;padding:10px 12px;font-weight:500;margin:10px 0}
+@media(max-width:820px){.res{grid-template-columns:1fr}}
+</style>
+<main id="v-res" hidden></main>
+<div id="view" hidden><img id="viewimg" alt="صورة الدليل"></div>
+<div id="dlg" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20"><div class="pn" style="max-width:420px;width:100%"><p id="dlgt" style="margin-top:0"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="dlgn">إلغاء</button><button class="btn pri" id="dlgy">تأكيد</button></div></div></div>
+<script>
+{
+/* ---------- question bank ---------- [text, minStars, flags] flags: c=critical q=quick */
+const BANK=[
+{id:'HK',n:'التدبير الفندقي',w:18,subs:[
+ {t:'الإدارة والتقارير',ev:'اطلب التقارير الفعلية لآخر 7 أيام، موقّعة',q:[
+  ['يوجد مشرف مسؤول عن القسم طوال فترة التشغيل',1,'q'],['توزيع العمال على الطوابق واضح ومكتوب',1],['يوجد جدول يومي لتوزيع المهام',1],['يُعد تقرير حالة الغرف اليومي Daily Room Status',1,'q'],['يُعد تقرير اختلاف الحالة Room Discrepancy',2],['يوجد تقرير للغرف التي لم تُنظّف',1],['يوجد تقرير للغرف التي تحتاج صيانة',1],['تُراجع التقارير وتُعتمد من المسؤول',1],['تُحفظ التقارير السابقة',1],['تُقاس إنتاجية كل عامل (غرف لكل وردية)',2,'q']]},
+ {t:'الموظفون والتدريب',ev:'كشف الحضور، سجلات التدريب، جدول الورديات',q:[
+  ['عدد العمال مناسب لعدد الغرف والإشغال',1,'q'],['يوجد توزيع واضح للمهام',1],['العمال مدربون على تنظيف الغرف',1],['يوجد تدريب على استخدام المواد الكيميائية',1],['يوجد تدريب على معايير النظافة والتعقيم',1],['يوجد تدريب على التعامل مع ممتلكات النزلاء والمفقودات',1],['يوجد تقييم دوري لأداء العمال',2],['لا توجد مشاكل في سكن العمال أو المواصلات أو الوجبات',1],['نسبة الغياب والدوران الوظيفي مقبولة',1]]},
+ {t:'مواد النظافة والضيافة',ev:'سجل الصرف، المخزون الفعلي، عينة من الغرف',q:[
+  ['المواد معتمدة ومناسبة للاستخدام الفندقي',1],['يوجد مخزون كافٍ',1,'q'],['يوجد صرف يومي موثّق للمواد',1],['استهلاك المواد لكل غرفة محدد ومتابَع',2],['توجد رقابة على الهدر',1],['مستلزمات الضيافة الأساسية متوفرة (صابون، شامبو، مناديل، مياه)',1],['مستلزمات الشاي والقهوة متوفرة في الغرف',3],['لا توجد مشكلة في جودة المواد أو تأخر التوريد',1]]},
+ {t:'المعدات والأدوات',ev:'عدّ المعدات فعلياً وقارنه بسجل العهدة',q:[
+  ['عربات التنظيف كافية وصالحة',1],['المكانس وآلات تنظيف الأرضيات كافية وصالحة',1],['يوجد سجل عهدة للمعدات',1],['يوجد برنامج صيانة للمعدات',2],['توجد أدوات كافية للممرات والبهو والزجاج',1]]},
+ {t:'المخزن والجرد',ev:'آخر محضر جرد، مطابقة عينة من 5 أصناف',q:[
+  ['يوجد مخزن خاص بالقسم ومنظم',1],['توجد سجلات استلام وصرف',1,'q'],['يوجد جرد شهري فعلي مطابق للسجلات',1],['الحد الأدنى والأقصى للمخزون محدد',2],['لا توجد فروقات بين الرصيد الفعلي والدفتري',1],['مخزون المفروشات (الشراشف والمناشف) كافٍ ومجرود',1,'q']]},
+ {t:'التنسيق مع الاستقبال والصيانة',ev:'اسأل الاستقبال عن نفس النقطة وقارن الإجابتين',q:[
+  ['قائمة الوصول والمغادرة تصل من الاستقبال في وقتها',1],['حالة الغرف تُحدّث مباشرة في النظام',1,'q'],['آلية الإبلاغ عن الغرف الجاهزة واضحة',1],['يوجد تنسيق للوصول المبكر والمغادرة المتأخرة',2],['بلاغات الصيانة تُتابع حتى الإغلاق قبل إعادة الغرفة للبيع',1,'q']]},
+ {t:'الجولة الميدانية',ev:'مشاهدة مباشرة، مع صور',q:[
+  ['الممرات والبهو نظيفة',1,'q'],['دورات المياه العامة نظيفة',1],['المصاعد والسلالم نظيفة',1],['غرفة تجميع النفايات منظمة',1],['منطقة الغسيل والكي منظمة',1],['غرف ومناطق الموظفين الخلفية مقبولة',1]]}]},
+{id:'FO',n:'الاستقبال والإيراد',w:15,subs:[
+ {t:'الغرف والأسعار',ev:'تقرير الغرف من النظام، قائمة الأسعار المعتمدة',q:[
+  ['أنواع الغرف وعددها في النظام مطابقة للواقع',1,'q'],['الغرف خارج الخدمة OOO/OOS مسجلة بسبب وتاريخ',1,'q'],['توجد قائمة أسعار معتمدة لكل نوع',1,'q'],['توجد أسعار موسمية واضحة',1],['توجد أسعار للشركات والمجموعات',2],['صلاحيات تعديل الأسعار والخصومات محددة ومكتوبة',1,'q']]},
+ {t:'التسكين والمغادرة',ev:'تابع عملية تسكين واحدة على الأقل',q:[
+  ['إجراءات التسكين موحدة ومكتوبة',1],['تُسجّل هوية كل نزيل',1],['آلية واضحة للنزلاء بدون حجز',1],['يُراجع حساب النزيل قبل المغادرة',1],['توجد آلية لعدم الحضور No Show',2],['توجد متابعة للغرف الشاغرة والمتاحة',1]]},
+ {t:'نظام الحجز والتشغيل PMS',ev:'سجل التعديلات في النظام لآخر 7 أيام',q:[
+  ['جميع الموظفين مدربون على النظام',1],['لكل موظف اسم مستخدم خاص',1,'q'],['الصلاحيات محددة حسب الوظيفة',1],['الإلغاء والاسترداد Void/Refund بصلاحية محددة ومراجَعة',1,'q'],['يُراجع التدقيق الليلي Night Audit يومياً',1,'q'],['يوجد تقرير يومي للتعديلات والإلغاءات',2],['لا توجد مشاكل أو بطء في النظام',1]]},
+ {t:'النقد والإيراد',ev:'افتح صندوقاً وطابقه مع تقرير النظام أمامك',q:[
+  ['يوجد تقرير إغلاق للكاشير في كل وردية',1],['النقد يُطابق مع النظام يومياً',1,'cq'],['النقد يُرحّل للخزينة بسند استلام',1],['مدفوعات البطاقات تُطابق مع تقارير نقاط البيع',1],['آلية واضحة للعجز والزيادة',1],['الفصل بين التحصيل والمراجعة مطبّق',1,'q']]},
+ {t:'المفاتيح والأمن',ev:'سجل إصدار المفاتيح، سجل المفتاح الرئيسي',q:[
+  ['توجد سياسة لإدارة المفاتيح',1],['يُسجّل إصدار كل مفتاح',1],['يوجد سجل للمفتاح الرئيسي Master Key',1,'cq'],['تُسلّم المفاتيح بين الورديات بمحضر',1],['إعادة برمجة البطاقات بصلاحية محددة',2]]},
+ {t:'الموظفون والورديات',ev:'جدول الدوام المعتمد لهذا الأسبوع',q:[
+  ['عدد الموظفين في كل وردية كافٍ',1],['يوجد مسؤول في كل وردية',1],['يوجد جدول دوام معتمد',1],['تسليم واستلام الوردية مكتوب',1],['يوجد تدريب على خدمة العملاء',2]]},
+ {t:'خدمة النزلاء',ev:'سجل الشكاوى لآخر 30 يوماً',q:[
+  ['يوجد سجل شكاوى Guest Complaint Log',1,'q'],['كل شكوى لها مسؤول وتاريخ إغلاق',1],['يتم التواصل مع النزيل بعد حل المشكلة',2],['تُتابع تقييمات النزلاء على المنصات',1]]}]},
+{id:'FIN',n:'المالية والتكاليف',w:15,subs:[
+ {t:'التقارير المالية',ev:'آخر قائمة دخل شهرية وتقرير الإيراد اليومي',q:[
+  ['تُعد قائمة دخل شهرية P&L للفندق',1,'q'],['توجد ميزانية سنوية ومقارنة الفعلي بالمخطط',2,'q'],['يُعد تقرير إيراد يومي',1],['تُراجع إيرادات الغرف يومياً',1],['المدير العام يعرف ربحية الفندق الفعلية في أي وقت',1]]},
+ {t:'الرقابة على النقد والذمم',ev:'آخر مطابقة بنكية، كشف الذمم',q:[
+  ['تُطابق البنوك ونقاط البيع شهرياً',1],['توجد متابعة للذمم المدينة (شركات، منصات)',1],['توجد متابعة للذمم الدائنة والموردين',1],['يوجد نظام لاعتماد المصروفات قبل الصرف',1,'q']]},
+ {t:'تحليل التكاليف',ev:'فواتير آخر 3 أشهر',q:[
+  ['تُحلل تكلفة العمالة كنسبة من الإيراد',1],['تُتابع فواتير الكهرباء والمياه شهرياً ومقارنة بالإشغال',1,'q'],['العدادات مسجلة باسم الفندق ومقروءة',1],['تُتابع مصروفات كل قسم',2]]},
+ {t:'العقود والإيجار',ev:'عقد الإيجار وعقود الموردين الأصلية',q:[
+  ['عقد الإيجار متاح وتاريخ تجديده وزياداته معروفة',1,'q'],['قيمة الإيجار مسجلة شهرياً في القوائم',1],['عقود الموردين (مغسلة، حراسة، نظافة، مكافحة) سارية ومراجَعة',1],['أسعار العقود مقارنة بعروض بديلة خلال آخر سنة',2]]},
+ {t:'تسرّب الإيراد',ev:'قارن تقرير التدبير الفندقي بتقرير الاستقبال لنفس اليوم',q:[
+  ['حالة الغرف في النظام تطابق الواقع (لا غرف مشغولة مسجلة شاغرة)',1,'cq'],['الغرف المجانية والاستخدام الداخلي معتمدة ومسجلة',1,'q'],['الخصومات اليدوية مراجعة ومعتمدة',1],['عمولات المنصات مطابقة للفواتير',2]]}]},
+{id:'ENG',n:'الصيانة والأصول',w:12,subs:[
+ {t:'الإدارة والبلاغات',ev:'سجل البلاغات لآخر 30 يوماً',q:[
+  ['يوجد مسؤول صيانة وجدول ورديات',1],['يوجد سجل يومي للأعطال',1,'q'],['يوجد نظام بلاغات Work Orders برقم وتاريخ',1],['زمن الاستجابة والإغلاق محدد ومُقاس',2,'q'],['الأعطال المتكررة مسجلة ومحللة',2]]},
+ {t:'الصيانة الوقائية والأصول',ev:'برنامج الصيانة الوقائية وآخر تقاريرها',q:[
+  ['يوجد برنامج صيانة وقائية',2,'q'],['توجد قائمة بالأصول والمعدات',1],['يوجد سجل لصيانة التكييف',1],['المصاعد بعقد صيانة ساري وسجل زيارات',1,'c'],['المضخات والخزانات تُتابع وتُنظف',1],['تُتابع لوحات الكهرباء',1],['توجد قطع غيار احتياطية ومخزن مجرود',1]]},
+ {t:'التكلفة والتنسيق',ev:'ميزانية الصيانة، بلاغات من الاستقبال',q:[
+  ['توجد ميزانية للصيانة',2],['تُقاس تكلفة الصيانة لكل غرفة',3],['التنسيق مع الاستقبال والتدبير الفندقي منتظم',1]]},
+ {t:'الجولة الميدانية',ev:'مشاهدة مباشرة، مع صور',q:[
+  ['غرف الكهرباء والميكانيكا نظيفة ومغلقة',1],['التكييف يعمل بكفاءة في المناطق العامة',1,'q'],['السطح والخزانات بحالة جيدة',1],['لا توجد تسربات مياه ظاهرة',1]]}]},
+{id:'CMP',n:'الامتثال والأمن والسلامة',w:12,subs:[
+ {t:'التراخيص والأنظمة',ev:'الأصل أو صورة سارية، مع تاريخ الانتهاء',q:[
+  ['ترخيص وزارة السياحة ساري والتصنيف مطابق للواقع',1,'cq'],['رخصة البلدية سارية',1,'cq'],['شهادة الدفاع المدني سارية',1,'cq'],['تسجيل النزلاء في منصة شموس يتم لكل نزيل',1,'cq'],['الربط مع منصة وزارة السياحة فعّال',1],['ضريبة القيمة المضافة ورسوم البلدية تُحتسب وتظهر في الفاتورة',1,'q'],['الفوترة الإلكترونية متوافقة مع هيئة الزكاة',1],['ملفات العمالة في قوى ومقيم محدثة (إقامات، رخص عمل)',1,'q'],['نسبة التوطين ضمن النطاق المطلوب',1],['التأمينات الاجتماعية مسجلة لكل الموظفين',1]]},
+ {t:'الأمن والسلامة',ev:'اختبار فعلي لعينة، وسجلات الفحص',q:[
+  ['نظام إنذار الحريق يعمل (تم اختباره)',1,'cq'],['الطفايات سارية ولها سجل فحص',1,'cq'],['مخارج الطوارئ مفتوحة وغير مسدودة ومضاءة',1,'cq'],['توجد خطة إخلاء معلنة',1],['تم تدريب إخلاء للموظفين خلال السنة',2],['كاميرات المراقبة تعمل وتسجّل',1,'q'],['يوجد مسؤول أمن أو حراسة',2],['يوجد سجل للحوادث',1],['صندوق الإسعافات الأولية متوفر ومكتمل',1]]}]},
+{id:'SAL',n:'المبيعات والحجوزات',w:10,subs:[
+ {t:'القنوات والعقود',ev:'تقرير مصادر الحجوزات لآخر شهر',q:[
+  ['قنوات البيع معروفة ونسبة كل قناة مُتابعة',1,'q'],['توجد عقود شركات',2],['توجد عقود مجموعات أو وكالات',2],['المنصات (بوكينج وغيرها) محدثة الصور والأسعار والتوفر',1,'q'],['يوجد حجز مباشر (هاتف، واتساب، موقع) بسعر منافس',1]]},
+ {t:'التسعير والمتابعة',ev:'آخر تحديث أسعار، تقرير الحجوزات اليومي',q:[
+  ['توجد استراتيجية تسعير حسب الموسم والطلب',1,'q'],['الأسعار تُحدّث باستمرار',1],['يوجد تقرير حجوزات يومي وتوقع للإشغال',2],['تُتابع الإلغاءات وعدم الحضور',1],['يوجد هدف مبيعات شهري',2],['تُتابع تقييمات الفندق ويُرد عليها',1,'q']]}]},
+{id:'HR',n:'الموارد البشرية',w:7,subs:[
+ {t:'التنظيم والملفات',ev:'الهيكل التنظيمي، 3 ملفات موظفين عشوائية',q:[
+  ['يوجد هيكل تنظيمي معتمد',1],['يوجد وصف وظيفي لكل وظيفة',2],['عدد الموظفين الفعلي مطابق لكشف الرواتب',1,'q'],['يوجد ملف لكل موظف',1],['تُتابع العقود والإقامات والتراخيص قبل انتهائها',1,'q']]},
+ {t:'الدوام والأداء',ev:'سجل الحضور لآخر شهر',q:[
+  ['يوجد سجل حضور وانصراف',1],['تُتابع الإجازات والعمل الإضافي',1],['يوجد تقييم أداء دوري',2],['توجد خطة تدريب سنوية',3],['توجد سياسة جزاءات ومكافآت',1],['لا توجد مشاكل أو تأخير في صرف الرواتب',1,'q'],['سكن الموظفين مقبول ومُتابَع',1],['يوجد نظام للشكاوى الداخلية',2]]}]},
+{id:'PUR',n:'المشتريات والمخازن',w:6,subs:[
+ {t:'الشراء',ev:'3 أوامر شراء عشوائية مع فواتيرها',q:[
+  ['توجد سياسة شراء معتمدة',1],['تُطلب عروض أسعار من أكثر من مورد',1,'q'],['توجد قائمة موردين معتمدة',2],['طلب الشراء يُعتمد قبل التنفيذ',1],['أمر الشراء يُطابق مع الاستلام والفاتورة',1]]},
+ {t:'المخازن',ev:'زيارة المخزن، عدّ 5 أصناف',q:[
+  ['يوجد سجل مخزن وبطاقة صنف',1],['يوجد جرد دوري بلجنة',2],['تُتابع الأصناف الراكدة ومنتهية الصلاحية',1],['الصرف لكل قسم مُراقب',1],['الفصل بين الشراء والاستلام والصرف مطبّق',1,'q']]}]},
+{id:'FB',n:'الأغذية والمشروبات',w:3,fb:1,subs:[
+ {t:'التشغيل والسلامة الغذائية',ev:'زيارة المطبخ والثلاجات',q:[
+  ['العاملون لديهم شهادات صحية سارية',1,'c'],['سجلات درجات حرارة الثلاجات موجودة',1],['يُطبّق الأقدم أولاً FIFO/FEFO',1],['المطبخ والمعدات نظيفة ومعقمة وفق جدول',1],['لا توجد مواد منتهية الصلاحية',1,'c']]},
+ {t:'التكلفة والمبيعات',ev:'تقرير مبيعات المطعم وتكلفة الأغذية',q:[
+  ['تكلفة الإفطار للنزيل محسوبة ومُتابعة',1],['توجد وصفات معيارية',3],['يُتابع الهدر',1],['المبيعات تُطابق مع الإيراد المسجل',1],['توجد عقود موردين',2]]}]},
+{id:'IT',n:'تقنية المعلومات',w:2,subs:[
+ {t:'الأنظمة',ev:'اسأل عن آخر نسخة احتياطية واطلب رؤيتها',q:[
+  ['جميع الأنظمة تعمل بكفاءة',1],['توجد نسخ احتياطية للبيانات',1,'q'],['صلاحيات المستخدمين محددة',1],['الإنترنت والواي فاي مستقر في الغرف',1],['توجد عقود دعم للأنظمة',2]]}]}
+];
+const ITEMS=['نظافة الأرضيات','نظافة السرير والمفروشات','نظافة الحمام','الروائح والتهوية','التكييف','الإضاءة','التلفزيون والقنوات','الهاتف والإنترنت','الأثاث وحالته','الستائر والنوافذ','مستلزمات الضيافة','سلامة الأبواب والأقفال','جودة الصيانة','الشكل العام'];
+const DESC=['','غير صالح للبيع','ضعيف: يحتاج تصحيح قبل البيع','مقبول: يلاحظه النزيل ولا يمنع البيع','جيد: ملاحظة بسيطة لا يلاحظها النزيل','ممتاز: بلا ملاحظات'];
+const KPIS=[
+ ['occ','نسبة الإشغال %',v=>v>=70?'g':v>=55?'a':'r','أخضر 70% فأكثر'],
+ ['adr','متوسط سعر الغرفة (ريال)',null,'للمقارنة مع المنافسين'],
+ ['revpar','RevPAR (ريال)',null,'الإيراد لكل غرفة متاحة'],
+ ['gop','GOP % من الإيراد',v=>v>=45?'g':v>=35?'a':'r','أخضر 45% فأكثر'],
+ ['pay','الأجور % من الإيراد',v=>v<=25?'g':v<=32?'a':'r','أخضر 25% أو أقل'],
+ ['energy','الطاقة % من الإيراد',v=>v<=6?'g':v<=9?'a':'r','المعيار 4–6%'],
+ ['rent','الإيجار % من الإيراد',v=>v<=30?'g':v<=45?'a':'r','فوق 45% خسارة غالباً'],
+ ['ota','عمولة المنصات % من إيراد الأونلاين',v=>v<=12?'g':v<=15?'a':'r','أخضر 12% أو أقل'],
+ ['rpa','غرف لكل عامل نظافة في الوردية',v=>v>=14?'g':v>=10?'a':'r','المعيار 14–16'],
+ ['ooo','غرف خارج الخدمة %',v=>v<=2?'g':v<=5?'a':'r','أخضر 2% أو أقل'],
+ ['resp','متوسط زمن إغلاق بلاغ الصيانة (ساعة)',v=>v<=24?'g':v<=72?'a':'r','أخضر 24 ساعة أو أقل'],
+ ['review','تقييم المنصات (من 10)',v=>v>=8?'g':v>=7?'a':'r','أخضر 8 فأكثر'],
+ ['compl','شكاوى لكل 100 ليلة مباعة',v=>v<=1?'g':v<=3?'a':'r','أخضر 1 أو أقل']];
+const CLS=v=>v>=90?'ممتاز – تشغيل منضبط':v>=80?'جيد جداً – يحتاج تحسينات':v>=70?'جيد – توجد فجوات تشغيلية':v>=60?'ضعيف – يحتاج خطة تصحيح':'حرج – يحتاج تدخل إداري';
+const CCOL=v=>v>=80?'var(--g)':v>=60?'var(--a)':'var(--r)';
+const Q=[];BANK.forEach(d=>{let n=0;d.subs.forEach((s,si)=>s.q.forEach(x=>{n++;Q.push({id:d.id+'-'+String(n).padStart(2,'0'),d:d.id,s:si,t:x[0],st:x[1],c:(x[2]||'').includes('c'),qk:(x[2]||'').includes('q')})}))});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const $=id=>document.getElementById(id);
+let _db=null;const idb=()=>_db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('hotel-audit-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+const tx=async(m,f)=>{const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('p',m);const out=f(t.objectStore('p'));t.oncomplete=()=>res(out&&out.result);t.onerror=()=>rej(t.error)})};
+const pget=k=>tx('readonly',st=>st.get(k)).catch(()=>null);
+const pput=(k,v)=>tx('readwrite',st=>{st.put(v,k)});
+const pdel=k=>tx('readwrite',st=>{st.delete(k)}).catch(()=>{});
+async function pall(pre){try{const d=await idb();return await new Promise(res=>{const o={};const c=d.transaction('p').objectStore('p').openCursor();c.onsuccess=()=>{const r=c.result;if(!r)return res(o);if(String(r.key).startsWith(pre))o[r.key]=r.value;r.continue()};c.onerror=()=>res(o)})}catch(e){return {}}}
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72))};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
+const thumbs=(arr,attrs)=>`<div class="ph">${(arr||[]).map(k=>`<span class="thumb"><img data-ph="${esc(k)}" alt="صورة"><button data-delph="${esc(k)}" ${attrs} aria-label="حذف الصورة">×</button></span>`).join('')}</div>`;
+function fillThumbs(){document.querySelectorAll('img[data-ph]:not([src])').forEach(async i=>{const v=await pget(i.dataset.ph);if(v)i.src=v})}
+
+/* ---------- state ---------- */
+const LS='hotel-audit-v1';
+let S={audits:{},cur:null};
+try{const x=JSON.parse(localStorage.getItem(LS)||'null');if(x&&x.audits)S=x}catch(e){}
+const blank=()=>({id:nid(),hotel:'',stars:3,date:today(),by:'',gm:'',city:'',rooms:'',open:'',ooo:'',occNow:'',staff:'',types:'غرفة، غرفة وصالة، غرفتين وصالة، جناح',fb:false,mode:'q',ans:{},rooms_:[],kpi:{},iss:[],upd:Date.now()});
+if(!S.cur||!S.audits[S.cur]){const a=blank();S.audits[a.id]=a;S.cur=a.id}
+S.pref=S.pref||{auto:true};
+let deferredInstall=null;
+let A=S.audits[S.cur],tab='setup',dep='HK',onlyOpen=false;
+function save(){A.upd=Date.now();try{localStorage.setItem(LS,JSON.stringify(S));$('saved').textContent='محفوظ على الجهاز'}catch(e){$('saved').textContent='تعذّر الحفظ'}hdr()}
+/* ---------- scoring ---------- */
+const appl=q=>{const d=BANK.find(x=>x.id===q.d);if(d.fb&&!A.fb)return false;if(q.st>(+A.stars||1))return false;if(A.mode==='q'&&!q.qk)return false;return true};
+function score(){const out={};let tot=0,wsum=0,crit=[],ans=0,all=0;
+ BANK.forEach(d=>{let s=0,m=0,n=0,a=0;Q.filter(q=>q.d===d.id&&appl(q)).forEach(q=>{n++;const v=A.ans[q.id]?.v;if(v===undefined)return;a++;if(v==='na')return;s+=v;m+=2;if(q.c&&v===0)crit.push(q)});
+  let pct=m?s/m*100:null;
+  if(d.id==='HK'){const rs=roomAvg();if(rs!==null)pct=pct===null?rs:pct*.7+rs*.3}
+  out[d.id]={pct,n,a};all+=n;ans+=a;if(pct!==null){tot+=pct*d.w;wsum+=d.w}});
+ let total=wsum?tot/wsum:null;const capped=crit.length&&total!==null&&total>59;if(capped)total=59;
+ return {dep:out,total,crit,capped,prog:all?ans/all*100:0}}
+function roomAvg(){const r=A.rooms_.flatMap(x=>Object.values(x.sc||{}));return r.length?r.reduce((a,b)=>a+b,0)/r.length/5*100:null}
+
+/* ---------- header ---------- */
+function hdr(){const sc=score();$('tscore').textContent=sc.total===null?'–':Math.round(sc.total);$('tprog').textContent=Math.round(sc.prog)+'%';
+ $('ttl').firstChild.nodeValue=A.hotel||'التدقيق التشغيلي للفنادق';$('sub').textContent=(A.hotel?('★'.repeat(+A.stars||0)+' · '+A.date+' · '):'')+(A.mode==='q'?'النسخة السريعة':'التدقيق الكامل')}
+
+/* ---------- views ---------- */
+function vSetup(){const others=Object.values(S.audits).sort((a,b)=>b.upd-a.upd);
+ const needBak=Object.values(S.audits).some(a=>a.upd>(S.bakAt||0)&&Object.keys(a.ans).length);
+ $('v-setup').innerHTML=`${needBak?'<div class="banner"><span style="flex:1 1 220px">فيه تعديلات بعد آخر نسخة احتياطية. احفظ نسخة واحتفظ بالملف خارج الجهاز.</span><button class="btn pri" data-act="backup">حفظ نسخة احتياطية</button></div>':''}<div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
+ <section class="pn"><h2>بيانات الزيارة</h2><div class="grid2">
+ ${[['hotel','اسم الفندق'],['city','المدينة'],['date','تاريخ التقييم','date'],['by','المسؤول عن التقييم'],['gm','المدير العام'],['rooms','عدد الغرف الإجمالي','number'],['open','عدد الغرف العاملة','number'],['ooo','الغرف خارج الخدمة','number'],['occNow','الإشغال وقت التقييم %','number'],['staff','عدد الموظفين','number']].map(([k,l,t])=>`<label class="f"><span>${l}</span><input id="f-${k}" data-f="${k}" type="${t||'text'}" value="${esc(A[k])}"></label>`).join('')}
+ <label class="f"><span>تصنيف الفندق</span><select id="f-stars" data-f="stars">${[1,2,3,4].map(s=>`<option value="${s}" ${+A.stars===s?'selected':''}>${'★'.repeat(s)} ${s===1?'نجمة':s===2?'نجمتان':s+' نجوم'}</option>`).join('')}</select></label>
+ <label class="f"><span>نوع التدقيق</span><select id="f-mode" data-f="mode"><option value="q" ${A.mode==='q'?'selected':''}>النسخة السريعة (الأسئلة الأساسية)</option><option value="f" ${A.mode==='f'?'selected':''}>التدقيق الكامل</option></select></label>
+ <label class="f"><span>أنواع الوحدات (افصل بفاصلة)</span><input id="f-types" data-f="types" value="${esc(A.types)}"></label>
+ <label class="f" style="display:flex;gap:8px;align-items:center;min-height:44px"><input id="f-fb" type="checkbox" data-f="fb" style="width:22px;height:22px" ${A.fb?'checked':''}> <span style="margin:0">الفندق فيه مطعم أو إفطار</span></label>
+ </div><p class="note">الأسئلة فوق تصنيف الفندق تُستبعد تلقائياً. قسم الأغذية والمشروبات يظهر فقط إذا فيه مطعم أو إفطار.</p></section>
+ <section class="pn"><h2>التدقيقات المحفوظة</h2>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn pri" data-act="new">تدقيق جديد</button><button class="btn" data-act="csv">تنزيل Excel (CSV)</button><button class="btn" data-act="copy">نسخ التقرير</button><button class="btn" data-act="print">طباعة النتيجة</button></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" data-act="backup">حفظ نسخة احتياطية</button><button class="btn" data-act="restore">استرجاع نسخة</button><input type="file" id="rfile" accept=".json" hidden></div>
+ <p class="note">آخر نسخة احتياطية: <b>${S.lastBak?esc(S.lastBak):'لم تُحفظ بعد'}</b></p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" id="instbtn" data-act="install" ${deferredInstall?'':'hidden'}>تثبيت كتطبيق</button></div>
+ <p class="note">للتثبيت على الآيباد: من قائمة المتصفح اختر "إضافة إلى الشاشة الرئيسية". بعد أول فتح يشتغل البرنامج بدون نت.</p>
+ <p class="note">البيانات محفوظة في هذا المتصفح على هذا الجهاز فقط. خذ نسخة احتياطية بعد كل زيارة، ولنقل البيانات لجهاز ثاني استرجعها هناك.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>الفندق</th><th>التاريخ</th><th>النتيجة</th><th></th></tr></thead><tbody>
+ ${others.map(a=>{const keep=A;A=a;const t=score().total;A=keep;return `<tr><td data-l="الفندق">${esc(a.hotel||'بدون اسم')} ${a.id===S.cur?'<b style="color:var(--acc)">(مفتوح)</b>':''}</td><td data-l="التاريخ">${esc(a.date)}</td><td data-l="النتيجة">${t===null?'–':Math.round(t)}</td><td><button class="btn" data-act="open" data-id="${a.id}">فتح</button> <button class="btn" data-act="del" data-id="${a.id}">حذف</button></td></tr>`}).join('')}
+ </tbody></table></div>
+ <h3>طريقة الإجابة</h3><div class="leg"><b style="color:var(--g)">2</b><span>مطبّق ورأيت الدليل بنفسك</span><b style="color:var(--a)">1</b><span>مطبّق جزئياً أو بدون دليل</span><b style="color:var(--r)">0</b><span>غير مطبّق أو الدليل يناقض الكلام</span><b class="mut">—</b><span>لا ينطبق على هذا الفندق</span></div>
+ <p class="note">سؤال "حرج" إجابته 0 يجعل أعلى نتيجة ممكنة للفندق 59 (حرج).</p></section></div>`}
+function vQ(){const sc=score();
+ $('rail').innerHTML=BANK.filter(d=>!(d.fb&&!A.fb)).map(d=>{const x=sc.dep[d.id];const p=x.n?x.a/x.n*100:0;return `<button data-dep="${d.id}" class="${d.id===dep?'on':''}"><span>${d.n}<div class="bar"><i style="width:${p}%"></i></div></span><small>${x.a}/${x.n}</small></button>`}).join('');
+ const d=BANK.find(x=>x.id===dep)||BANK[0];
+ let h=`<div class="tools"><h2 style="margin:0;flex:1 1 200px">${d.n} <span class="mut" style="font-size:15px">· الوزن ${d.w}</span></h2>
+ <div class="tog"><button data-mode="q" class="${A.mode==='q'?'on':''}">سريع</button><button data-mode="f" class="${A.mode==='f'?'on':''}">كامل</button></div>
+ <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="autoadv" style="width:20px;height:20px" ${S.pref.auto?'checked':''}> انتقال تلقائي</label>
+ <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="onlyopen" style="width:20px;height:20px" ${onlyOpen?'checked':''}> غير المجاب فقط</label></div>`;
+ d.subs.forEach((s,si)=>{const qs=Q.filter(q=>q.d===d.id&&q.s===si&&appl(q)&&!(onlyOpen&&A.ans[q.id]?.v!==undefined));if(!qs.length)return;
+  h+=`<div class="sub">${s.t}</div><div class="ev">الدليل: ${s.ev}</div>`;
+  qs.forEach(q=>{const a=A.ans[q.id]||{};const v=a.v;h+=`<article class="q ${v===undefined?'':'v'+v}" id="q-${q.id}"><div class="qt"><span class="qn">${q.id}</span><p>${q.t}${q.c?'<span class="bd c">حرج</span>':''}${q.st>1?`<span class="bd s">${'★'.repeat(q.st)}+</span>`:''}</p></div>
+  <div class="ans">${[[2,'2 مطبّق'],[1,'1 جزئي'],[0,'0 غير مطبّق'],['na','لا ينطبق']].map(([x,l])=>`<button data-q="${q.id}" data-v="${x}" class="${v===x?'on':''}">${l}</button>`).join('')}</div>
+  <details class="more" ${a.s||a.f||a.p||(a.ph&&a.ph.length)?'open':''}><summary>ملاحظات ودليل</summary><div class="grid2">
+  <label class="f"><span>ما قاله المسؤول</span><textarea rows="2" data-qn="${q.id}" data-k="s">${esc(a.s)}</textarea></label>
+  <label class="f"><span>ما وجدته فعلاً</span><textarea rows="2" data-qn="${q.id}" data-k="f">${esc(a.f)}</textarea></label>
+  <label class="f"><span>ملاحظة إضافية</span><input data-qn="${q.id}" data-k="p" value="${esc(a.p)}"></label></div>
+  <label class="pbtn">إضافة صورة دليل<input type="file" accept="image/*" data-phq="${q.id}" hidden></label>${thumbs(a.ph,`data-pq="${q.id}"`)}</details></article>`})});
+ if(!h.includes('class="q'))h+=`<p class="mut">لا توجد أسئلة متبقية هنا${onlyOpen?' (كلها مجابة)':''}.</p>`;
+ const i=BANK.findIndex(x=>x.id===d.id),nx=BANK.slice(i+1).find(x=>!(x.fb&&!A.fb));
+ if(nx)h+=`<button class="btn pri" data-dep="${nx.id}" style="margin-top:10px">القسم التالي: ${nx.n}</button>`;
+ $('qlist').innerHTML=h}
+function vRooms(){const tg=Math.max(8,Math.ceil((+A.rooms||0)*.1));const types=A.types.split(/[،,]/).map(s=>s.trim()).filter(Boolean);const ra=roomAvg();
+ let h=`<div class="pn" style="margin-bottom:12px"><div class="grid2"><div><h2>فحص الوحدات</h2><p class="note">العينة المطلوبة: ${tg} وحدات على الأقل (10% من الغرف). اختر وحدة من كل نوع، ووحدتين عشوائيتين بعد مغادرة، ووحدة خارج الخدمة، ووحدتين مسجلتين "شاغرة نظيفة" في النظام.</p></div>
+ <div><div class="big">${A.rooms_.length}<span class="mut" style="font-size:18px"> / ${tg}</span></div><div class="mut">متوسط الدرجة ${ra===null?'–':(ra/20).toFixed(2)+' من 5'}</div></div>
+ <div class="leg">${[5,4,3,2,1].map(n=>`<b>${n}</b><span>${DESC[n]}</span>`).join('')}</div></div>
+ <button class="btn pri" data-act="addroom" style="margin-top:10px">إضافة وحدة</button></div>`;
+ A.rooms_.forEach((r,ri)=>{const vals=Object.values(r.sc||{});const av=vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2):'–';
+  h+=`<div class="rm"><div class="rmh"><label class="f"><span>رقم الوحدة</span><input data-r="${ri}" data-k="no" value="${esc(r.no)}"></label>
+  <label class="f"><span>النوع</span><select data-r="${ri}" data-k="type">${types.map(t=>`<option ${r.type===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
+  <label class="f"><span>حالتها في النظام</span><select data-r="${ri}" data-k="sys">${['شاغرة نظيفة','شاغرة متسخة','مشغولة','خارج الخدمة'].map(t=>`<option ${r.sys===t?'selected':''}>${t}</option>`).join('')}</select></label>
+  <label class="f"><span>حالتها الفعلية مطابقة؟</span><select data-r="${ri}" data-k="match"><option value="1" ${r.match!=='0'?'selected':''}>مطابقة</option><option value="0" ${r.match==='0'?'selected':''}>غير مطابقة</option></select></label>
+  <div><b style="font-size:22px">${av}</b> <span class="mut">من 5</span> <button class="btn" data-act="delroom" data-r="${ri}" style="float:left">حذف</button></div></div>
+  ${ITEMS.map((it,ii)=>`<div class="it"><span>${it}</span><span class="st">${[1,2,3,4,5].map(n=>`<button title="${DESC[n]}" data-r="${ri}" data-it="${ii}" data-s="${n}" class="${r.sc?.[ii]===n?'on':''}">${n}</button>`).join('')}</span></div>`).join('')}
+  <label class="f" style="margin-top:8px"><span>ملاحظات</span><textarea rows="2" data-r="${ri}" data-k="note">${esc(r.note)}</textarea></label>
+  <label class="pbtn">إضافة صورة للوحدة<input type="file" accept="image/*" data-phr="${ri}" hidden></label>${thumbs(r.ph,`data-pr="${ri}"`)}</div>`});
+ if(!A.rooms_.length)h+=`<p class="mut">لم تُضف وحدات بعد. فحص الوحدات يمثل 30% من درجة التدبير الفندقي.</p>`;
+ $('v-rooms').innerHTML=h}
+function vKpi(){$('v-kpi').innerHTML=`<section class="pn"><h2>المؤشرات الرقمية</h2><p class="note">عبّئها قبل الزيارة من قائمة الدخل وتقارير النظام. لا تدخل في درجة الـ 100، وتظهر بجانبها في النتيجة.</p>
+ ${KPIS.map(([k,l,f,hint])=>{const v=A.kpi[k];const c=f&&v!==undefined&&v!==''?f(+v):'';return `<div class="kp"><label for="k-${k}">${l}<div class="note">${hint}</div></label><input id="k-${k}" type="number" step="any" data-kpi="${k}" value="${esc(v)}"><span class="dot ${c}" id="d-${k}"></span></div>`}).join('')}</section>`}
+function vIss(){const auto=Q.filter(q=>appl(q)&&(A.ans[q.id]?.v===0||A.ans[q.id]?.v===1)).sort((a,b)=>(b.c-a.c)||(A.ans[a.id].v-A.ans[b.id].v));
+ const P=['حرجة','عالية','متوسطة','منخفضة'];
+ $('v-iss').innerHTML=`<section class="pn" style="margin-bottom:12px"><h2>سجل المشكلات</h2><p class="note">حدد لكل مشكلة تأثيرها والمسؤول والموعد. حرجة: تمس السلامة أو توقف التشغيل · عالية: تمس الإيراد أو جودة الخدمة · متوسطة: كفاءة القسم · منخفضة: تحسين تنظيمي.</p>
+ <button class="btn pri" data-act="addiss">إضافة مشكلة</button>
+ <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>المشكلة</th><th>القسم</th><th>التأثير</th><th>المسؤول</th><th>الأولوية</th><th>الموعد</th><th></th></tr></thead><tbody>
+ ${A.iss.map((x,i)=>`<tr><td data-l="المشكلة"><input data-i="${i}" data-k="t" value="${esc(x.t)}"></td><td data-l="القسم"><select data-i="${i}" data-k="d">${BANK.map(d=>`<option value="${d.id}" ${x.d===d.id?'selected':''}>${d.n}</option>`).join('')}</select></td><td data-l="التأثير"><input data-i="${i}" data-k="im" value="${esc(x.im)}"></td><td data-l="المسؤول"><input data-i="${i}" data-k="o" value="${esc(x.o)}"></td><td data-l="الأولوية"><select data-i="${i}" data-k="p">${P.map(p=>`<option ${x.p===p?'selected':''}>${p}</option>`).join('')}</select></td><td data-l="الموعد"><input type="date" data-i="${i}" data-k="due" value="${esc(x.due)}"></td><td><button class="btn" data-act="deliss" data-i="${i}">حذف</button></td></tr>`).join('')}
+ </tbody></table></div></section>
+ <section class="pn"><h2>من الإجابات (${auto.length})</h2><p class="note">كل سؤال إجابته 0 أو 1. اضغط "أضف للسجل" لتحويله إلى مشكلة بمسؤول وموعد.</p>
+ ${auto.map(q=>`<div class="it"><span><b>${q.id}</b> ${q.t} ${q.c?'<span class="bd c">حرج</span>':''} <span class="mut">(${A.ans[q.id].v})</span>${A.ans[q.id].f?`<div class="note">${esc(A.ans[q.id].f)}</div>`:''}</span><button class="btn" data-act="toiss" data-q="${q.id}">أضف للسجل</button></div>`).join('')||'<p class="mut">لا توجد إجابات بـ 0 أو 1 حتى الآن.</p>'}</section>`}
+function vRes(){const sc=score();const t=sc.total;const ang=t===null?0:t/100;
+ const R=90,C=2*Math.PI*R;
+ const weak=Q.filter(q=>appl(q)&&A.ans[q.id]?.v===0).sort((a,b)=>b.c-a.c).slice(0,8);
+ const strong=BANK.filter(d=>sc.dep[d.id].pct!==null).sort((a,b)=>sc.dep[b.id].pct-sc.dep[a.id].pct);
+ const kp=KPIS.filter(([k,,f])=>f&&A.kpi[k]!==undefined&&A.kpi[k]!=='');
+ $('v-res').innerHTML=`<div class="res"><section class="pn dial">
+ <svg viewBox="0 0 220 220" role="img" aria-label="النتيجة النهائية"><circle cx="110" cy="110" r="${R}" fill="none" stroke="var(--ln)" stroke-width="18"/><circle cx="110" cy="110" r="${R}" fill="none" stroke="${t===null?'var(--ln)':CCOL(t)}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${C*ang} ${C}" transform="rotate(-90 110 110)"/><text x="110" y="118" text-anchor="middle" font-size="54" font-weight="700" fill="var(--ink)">${t===null?'–':Math.round(t)}</text><text x="110" y="148" text-anchor="middle" font-size="15" fill="var(--mut)">من 100</text></svg>
+ <div class="cls" style="color:${t===null?'var(--mut)':CCOL(t)}">${t===null?'لم تبدأ الإجابة بعد':CLS(t)}</div>
+ <div class="mut">الإنجاز ${Math.round(sc.prog)}% · ${A.mode==='q'?'النسخة السريعة':'التدقيق الكامل'} · ${'★'.repeat(+A.stars)}</div>
+ ${sc.crit.length?`<div class="warn">${sc.crit.length} سؤال حرج بإجابة 0${sc.capped?'، فالنتيجة محددة بسقف 59':''}</div>`:''}
+ ${sc.prog<80&&t!==null?'<p class="note">النتيجة مبنية على الأسئلة المجابة فقط، وتكتمل بعد الإجابة على 80% على الأقل.</p>':''}
+ </section>
+ <section class="pn"><h2>درجة كل قسم</h2>${BANK.filter(d=>!(d.fb&&!A.fb)).map(d=>{const p=sc.dep[d.id].pct;return `<div class="dr"><span>${d.n} <span class="mut">(${d.w})</span></span><span class="tr"><i style="width:${p??0}%;background:${p===null?'var(--ln)':CCOL(p)}"></i></span><b>${p===null?'–':Math.round(p)}</b></div>`}).join('')}
+ ${roomAvg()!==null?`<p class="note">فحص الوحدات: ${A.rooms_.length} وحدات بمتوسط ${(roomAvg()/20).toFixed(2)} من 5، ${A.rooms_.filter(r=>r.match==='0').length} منها حالتها في النظام غير مطابقة.</p>`:''}</section></div>
+ <div class="grid2" style="margin-top:16px">
+ <section class="pn"><h2>أكبر الفجوات</h2>${weak.map(q=>`<div class="it"><span><b>${q.id}</b> ${q.t}</span>${q.c?'<span class="bd c">حرج</span>':''}</div>`).join('')||'<p class="mut">لا توجد إجابات بـ 0.</p>'}</section>
+ <section class="pn"><h2>المؤشرات</h2>${kp.map(([k,l,f])=>`<div class="kp" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${l}</span><b>${esc(A.kpi[k])}</b><span class="dot ${f(+A.kpi[k])}"></span></div>`).join('')||'<p class="mut">لم تُعبأ المؤشرات.</p>'}
+ ${strong.length?`<p class="note">أقوى قسم: ${strong[0].n} (${Math.round(sc.dep[strong[0].id].pct)}) · أضعف قسم: ${strong.at(-1).n} (${Math.round(sc.dep[strong.at(-1).id].pct)})</p>`:''}</section></div>`}
+function render(){hdr();({setup:vSetup,q:vQ,rooms:vRooms,kpi:vKpi,iss:vIss,res:vRes})[tab]();document.querySelectorAll('main').forEach(m=>m.hidden=m.id!=='v-'+tab);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));fillThumbs()}
+
+/* ---------- export ---------- */
+function rows(){const sc=score();const r=[['تقرير التدقيق التشغيلي'],['الفندق',A.hotel],['التصنيف',A.stars+' نجوم'],['التاريخ',A.date],['المدقق',A.by],['المدير العام',A.gm],['النوع',A.mode==='q'?'سريع':'كامل'],['النتيجة',sc.total===null?'':Math.round(sc.total)],['التصنيف',sc.total===null?'':CLS(sc.total)],['الإنجاز %',Math.round(sc.prog)],[],['القسم','الوزن','الدرجة','مجاب','عدد الأسئلة']];
+ BANK.forEach(d=>{const x=sc.dep[d.id];r.push([d.n,d.w,x.pct===null?'':Math.round(x.pct),x.a,x.n])});
+ r.push([],['الرقم','القسم','السؤال','حرج','الإجابة','ما قاله المسؤول','ما وجدته','ملاحظة','عدد الصور']);
+ Q.filter(appl).forEach(q=>{const a=A.ans[q.id]||{};r.push([q.id,BANK.find(d=>d.id===q.d).n,q.t,q.c?'نعم':'',a.v===undefined?'':a.v==='na'?'لا ينطبق':a.v,a.s||'',a.f||'',a.p||'',(a.ph||[]).length||''])});
+ r.push([],['الوحدة','النوع','حالة النظام','مطابقة',...ITEMS,'المتوسط','ملاحظات']);
+ A.rooms_.forEach(x=>{const v=Object.values(x.sc||{});r.push([x.no,x.type,x.sys,x.match==='0'?'لا':'نعم',...ITEMS.map((_,i)=>x.sc?.[i]??''),v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(2):'',x.note||''])});
+ r.push([],['المؤشر','القيمة']);KPIS.forEach(([k,l])=>r.push([l,A.kpi[k]??'']));
+ r.push([],['المشكلة','القسم','التأثير','المسؤول','الأولوية','الموعد']);A.iss.forEach(x=>r.push([x.t,BANK.find(d=>d.id===x.d)?.n||'',x.im,x.o,x.p,x.due]));return r}
+const csv=()=>'﻿'+rows().map(r=>r.map(c=>{c=String(c??'');return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n');
+const txt=()=>rows().map(r=>r.join(' | ')).join('\n');
+function dlFile(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+function ask(t){return new Promise(res=>{$('dlgt').textContent=t;$('dlg').hidden=false;$('dlgy').onclick=()=>{$('dlg').hidden=true;res(true)};$('dlgn').onclick=()=>{$('dlg').hidden=true;res(false)}})}
+
+/* ---------- events ---------- */
+document.body.addEventListener('click',async e=>{
+ if(e.target.matches('img[data-ph]')&&e.target.src){$('viewimg').src=e.target.src;$('view').hidden=false;return}
+ if(e.target.closest('#view')){$('view').hidden=true;return}
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.delph){if(!await ask('حذف هذه الصورة؟'))return;const k=b.dataset.delph;await pdel(k);if(b.dataset.pq){const a=A.ans[b.dataset.pq];a.ph=(a.ph||[]).filter(x=>x!==k)}else{const r=A.rooms_[+b.dataset.pr];r.ph=(r.ph||[]).filter(x=>x!==k)}save();render();return}
+ if(b.dataset.tab){tab=b.dataset.tab;render();scrollTo(0,0);return}
+ if(b.dataset.dep){dep=b.dataset.dep;render();scrollTo(0,0);return}
+ if(b.dataset.mode){A.mode=b.dataset.mode;save();render();return}
+ if(b.dataset.q&&b.dataset.v!==undefined){const v=b.dataset.v==='na'?'na':+b.dataset.v;const a=A.ans[b.dataset.q]||(A.ans[b.dataset.q]={});a.v=a.v===v?undefined:v;if(a.v===undefined&&!a.s&&!a.f&&!a.p)delete A.ans[b.dataset.q];save();
+  const card=$('q-'+b.dataset.q);card.className='q '+(a.v===undefined?'':'v'+a.v);card.querySelectorAll('.ans button').forEach(x=>x.classList.toggle('on',x===b&&a.v!==undefined));
+  const sc=score().dep[dep];const rb=document.querySelector(`#rail [data-dep="${dep}"]`);if(rb){rb.querySelector('i').style.width=(sc.n?sc.a/sc.n*100:0)+'%';rb.querySelector('small').textContent=sc.a+'/'+sc.n}
+  if(S.pref.auto&&a.v!==undefined){let n=card.nextElementSibling;while(n&&!(n.classList.contains('q')&&n.className.trim()==='q'))n=n.nextElementSibling;if(n)setTimeout(()=>n.scrollIntoView({behavior:'smooth',block:'center'}),150)}return}
+ if(b.dataset.s){const r=A.rooms_[+b.dataset.r];r.sc=r.sc||{};r.sc[b.dataset.it]=+b.dataset.s;save();render();return}
+ const act=b.dataset.act;
+ if(act==='new'){const a=blank();S.audits[a.id]=a;S.cur=a.id;A=a;save();tab='setup';render()}
+ if(act==='open'){S.cur=b.dataset.id;A=S.audits[S.cur];save();render()}
+ if(act==='del'){if(!await ask('حذف هذا التدقيق نهائياً؟ لا يمكن التراجع.'))return;{const pre=b.dataset.id+'/';pall(pre).then(o=>Object.keys(o).forEach(pdel))}delete S.audits[b.dataset.id];if(!Object.keys(S.audits).length){const a=blank();S.audits[a.id]=a}if(!S.audits[S.cur])S.cur=Object.keys(S.audits)[0];A=S.audits[S.cur];save();render()}
+ if(act==='addroom'){const t=A.types.split(/[،,]/).map(s=>s.trim()).filter(Boolean);A.rooms_.push({no:'',type:t[0]||'',sys:'شاغرة نظيفة',match:'1',sc:{},note:''});save();render()}
+ if(act==='delroom'){if(!await ask('حذف هذه الوحدة من الفحص؟'))return;A.rooms_.splice(+b.dataset.r,1);save();render()}
+ if(act==='addiss'){A.iss.push({t:'',d:dep,im:'',o:'',p:'عالية',due:''});save();render()}
+ if(act==='deliss'){A.iss.splice(+b.dataset.i,1);save();render()}
+ if(act==='toiss'){const q=Q.find(x=>x.id===b.dataset.q);A.iss.push({t:q.id+' '+q.t+(A.ans[q.id].f?' – '+A.ans[q.id].f:''),d:q.d,im:'',o:'',p:q.c?'حرجة':'عالية',due:''});save();b.textContent='أُضيفت';b.disabled=true}
+ if(act==='csv')dlFile('تدقيق '+(A.hotel||'فندق')+' '+A.date+'.csv',csv(),'text/csv;charset=utf-8');
+ if(act==='backup'){b.disabled=true;const ph=await pall('');const d=new Date();S.lastBak=today()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');S.bakAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}dlFile('نسخة احتياطية التدقيق '+today()+'.json',JSON.stringify({...S,photos:ph}),'application/json');b.disabled=false;render()}
+ if(act==='install'&&deferredInstall){deferredInstall.prompt();deferredInstall=null;b.hidden=true}
+ if(act==='restore')$('rfile').click();
+ if(act==='print'){tab='res';render();setTimeout(()=>print(),300)}
+ if(act==='copy'){try{await navigator.clipboard.writeText(txt());b.textContent='تم النسخ'}catch(err){b.textContent='تعذر النسخ'}}
+});
+document.body.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.f){A[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;save();if(t.dataset.f==='fb'||t.dataset.f==='stars'||t.dataset.f==='mode')render();return}
+ if(t.dataset.qn){const a=A.ans[t.dataset.qn]||(A.ans[t.dataset.qn]={});a[t.dataset.k]=t.value;save();return}
+ if(t.dataset.r!==undefined&&t.dataset.k){A.rooms_[+t.dataset.r][t.dataset.k]=t.value;save();return}
+ if(t.dataset.kpi){A.kpi[t.dataset.kpi]=t.value;const k=KPIS.find(x=>x[0]===t.dataset.kpi);$('d-'+k[0]).className='dot '+(k[2]&&t.value!==''?k[2](+t.value):'');save();return}
+ if(t.dataset.i!==undefined){A.iss[+t.dataset.i][t.dataset.k]=t.value;save();return}
+ if(t.id==='onlyopen'){onlyOpen=t.checked;render()}
+ if(t.id==='autoadv'){S.pref.auto=t.checked;save()}});
+render();
+
+document.body.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='rfile'&&t.files[0]){try{const x=JSON.parse(await t.files[0].text());if(!x.audits)throw 0;if(!await ask('دمج النسخة مع التدقيقات الموجودة؟ التدقيق بنفس الرقم يُستبدل بالأحدث.'))return;Object.values(x.audits).forEach(r=>{const l=S.audits[r.id];if(!l||(r.upd||0)>=(l.upd||0))S.audits[r.id]=r});for(const [k,v] of Object.entries(x.photos||{}))await pput(k,v);if(!S.audits[S.cur])S.cur=Object.keys(S.audits)[0];A=S.audits[S.cur];save();render()}catch(err){await ask('الملف غير صالح.')}t.value='';return}
+ if(!(t.dataset.phq||t.dataset.phr!==undefined)||!t.files.length)return;
+ for(const f of t.files){try{const v=await shrink(f);const k=A.id+'/'+(t.dataset.phq||('room'+t.dataset.phr))+'/'+nid();await pput(k,v);if(t.dataset.phq){const a=A.ans[t.dataset.phq]||(A.ans[t.dataset.phq]={});(a.ph=a.ph||[]).push(k)}else{const r=A.rooms_[+t.dataset.phr];(r.ph=r.ph||[]).push(k)}}catch(err){await ask('تعذّر حفظ الصورة. قد تكون مساحة التخزين ممتلئة.')}}
+ t.value='';save();render()});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;const ib=$('instbtn');if(ib)ib.hidden=false});
+const net=()=>{$('net').textContent=navigator.onLine?'متصل':'بدون نت'};addEventListener('online',net);addEventListener('offline',net);net();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
