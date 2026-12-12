@@ -181,6 +181,10 @@ th,td{padding:8px;border-bottom:1px solid var(--ln);text-align:start;vertical-al
 th{font-size:14px;color:var(--mut);font-weight:500}
 .scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mut)}}
+.prc{border-top:1px solid var(--ln);margin-top:12px}
+.prr{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr));gap:8px;align-items:end;padding:8px 0;border-top:1px solid var(--ln)}
+.prr>b{align-self:center}
+@media(max-width:600px){.prr{grid-template-columns:repeat(3,minmax(0,1fr))}.prr>b{grid-column:1/-1}}
 </style>
 <main id="v-rooms" hidden></main>
 <main id="v-kpi" hidden></main>
@@ -221,6 +225,8 @@ th{font-size:14px;color:var(--mut);font-weight:500}
 <main id="v-cfg" hidden></main>
 <div id="dlg" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20"><div class="pn" style="max-width:420px;width:100%"><p id="dlgt" style="margin-top:0"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="dlgn">إلغاء</button><button class="btn pri" id="dlgy">تأكيد</button></div></div></div>
 <div id="view" hidden><img id="viewimg" alt="صورة الدليل"></div>
+<div id="lock" hidden><div class="lkb"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h2>التدقيق التشغيلي للفنادق</h2><p>اكتب كلمة المرور للدخول</p><input type="password" id="lockpw" autocomplete="current-password" aria-label="كلمة المرور"><button class="btn pri" id="lockgo">دخول</button><p id="lockmsg" role="alert"></p></div></div>
+<style>#lock{position:fixed;inset:0;z-index:900;display:grid;place-items:center;padding:20px;background:radial-gradient(900px 600px at 50% 40%,#1d2d5c 0%,#0d1834 55%,#050914 100%);color:#f6e2a0}#lock[hidden]{display:none}.lkb{width:min(360px,100%);text-align:center;display:flex;flex-direction:column;gap:10px;align-items:stretch}.lkb svg{align-self:center}.lkb h2{margin:0;color:#f6e2a0}.lkb p{margin:0;color:#cfd8ee}#lockmsg{color:#ff9a90;min-height:1.4em}body.locked{overflow:hidden}body.locked>header,body.locked>main{visibility:hidden}</style>
 <script>
 {
 /* ---------- default question bank ---------- [text, minStars, flags] flags: c=critical q=quick */
@@ -324,7 +330,7 @@ const DEF_CLS=[{m:90,t:'ممتاز – تشغيل منضبط'},{m:80,t:'جيد �
 function defCfg(){
  const deps=DEF_BANK.map(d=>{let n=0;return {id:d.id,n:d.n,w:d.w,fb:!!d.fb,subs:d.subs.map(s=>({t:s.t,ev:s.ev,q:s.q.map(x=>{n++;return {id:d.id+'-'+String(n).padStart(2,'0'),t:x[0],st:x[1],c:(x[2]||'').includes('c'),qk:(x[2]||'').includes('q')}})}))}});
  return {v:1,upd:0,org:{name:'',unit:'إدارة التدقيق التشغيلي',prep:'',logo:'',foot:'هذا التقرير سري ومخصص لإدارة الفندق والجهة المالكة فقط.'},deps,items:DEF_ITEMS.map((t,i)=>({id:String(i),t})),kpis:DEF_KPIS.map(x=>({...x})),cls:DEF_CLS.map(x=>({...x})),cap:59,gc:80,ac:60,roomDep:'HK',roomW:30,samp:10,sampMin:8,
-  rep:{sum:true,visit:true,deps:true,kpi:true,crit:true,det:true,all:false,rooms:true,plan:true,rec:true,sign:true,ph:true}}}
+  rep:{sum:true,visit:true,deps:true,kpi:true,crit:true,det:true,all:false,rooms:true,prices:true,plan:true,rec:true,free:true,sign:true,ph:true}}}
 function merge(c){const d=defCfg();if(!c||!Array.isArray(c.deps))return d;const o={...d,...c};o.org={...d.org,...(c.org||{})};o.rep={...d.rep,...(c.rep||{})};return o}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -341,14 +347,22 @@ const thumbs=(arr,attrs)=>`<div class="ph">${(arr||[]).map(k=>`<span class="thum
 function fillThumbs(){document.querySelectorAll('img[data-ph]:not([src])').forEach(async i=>{const v=await pget(i.dataset.ph);if(v)i.src=v})}
 
 /* ---------- state ---------- */
-const LS='hotel-audit-v1';
+const LS='hotel-audit-v1',LK='hotel-audit-lock';
+const lockGet=()=>{try{const x=JSON.parse(localStorage.getItem(LK)||'null');return x&&x.h?x:null}catch(e){return null}};
+async function pwHash(salt,pw){const d=new TextEncoder().encode(salt+'|'+pw);if(crypto&&crypto.subtle){const b=await crypto.subtle.digest('SHA-256',d);return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}let h=5381;for(const c of d)h=((h<<5)+h+c)>>>0;return 'f'+h.toString(16)}
+async function pwOk(pw){const L=lockGet();return !L||(await pwHash(L.s,pw||''))===L.h}
+function showLock(){if(!lockGet())return;$('lock').hidden=false;document.body.classList.add('locked');const i=$('lockpw');i.value='';$('lockmsg').textContent='';setTimeout(()=>i.focus(),50)}
+async function tryUnlock(){if(await pwOk($('lockpw').value)){$('lock').hidden=true;document.body.classList.remove('locked')}else{$('lockmsg').textContent='كلمة المرور غير صحيحة.';$('lockpw').select()}}
+$('lockgo').onclick=tryUnlock;$('lockpw').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock()});
+let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>5*60*1000)showLock()});
+showLock();
 let S={audits:{},cur:null};
 try{const x=JSON.parse(localStorage.getItem(LS)||'null');if(x&&x.audits)S=x}catch(e){}
 let C=S.cfg=merge(S.cfg);
 let BANK=[],Q=[],ITEMS=[],KPIS=[];
 function build(){BANK=C.deps;ITEMS=C.items;KPIS=C.kpis;Q=[];BANK.forEach(d=>d.subs.forEach((s,si)=>s.q.forEach(q=>Q.push({id:q.id,d:d.id,s:si,t:q.t,st:+q.st||1,c:!!q.c,qk:!!q.qk}))))}
 build();
-const blank=()=>({id:nid(),hotel:'',stars:3,date:today(),by:C.org.prep||'',gm:'',city:'',rooms:'',open:'',ooo:'',occNow:'',staff:'',types:'غرفة، غرفة وصالة، غرفتين وصالة، جناح',fb:false,mode:'q',ans:{},rooms_:[],kpi:{},iss:[],sum:'',rec:'',upd:Date.now()});
+const blank=()=>({id:nid(),hotel:'',stars:3,date:today(),by:C.org.prep||'',gm:'',city:'',rooms:'',open:'',ooo:'',occNow:'',staff:'',types:'غرفة، غرفة وصالة، غرفتين وصالة، جناح',fb:false,mode:'q',ans:{},rooms_:[],kpi:{},iss:[],sum:'',rec:'',free:'',prices:{},upd:Date.now()});
 if(!S.cur||!S.audits[S.cur]){const a=blank();S.audits[a.id]=a;S.cur=a.id}
 let A=S.audits[S.cur],tab='setup',dep=BANK[0]?.id||'',onlyOpen=false,cs='deps',cdep=0;
 S.pref=S.pref||{auto:true};
@@ -391,7 +405,7 @@ function vSetup(){const others=Object.values(S.audits).sort((a,b)=>b.upd-a.upd);
  </div><p class="note">الأسئلة فوق تصنيف الفندق تُستبعد تلقائياً. أقسام "مع المطعم فقط" تظهر إذا فيه مطعم أو إفطار. عدّل الأسئلة والأوزان من الإعدادات.</p></section>
  <section class="pn"><h2>التدقيقات المحفوظة</h2>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn pri" data-act="new">تدقيق جديد</button><button class="btn" data-act="csv">تنزيل Excel (CSV)</button><button class="btn" data-act="copy">نسخ التقرير</button><button class="btn" data-tab="rep">التقرير النهائي</button></div>
- <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" data-act="backup">حفظ نسخة احتياطية</button><button class="btn" data-act="restore">استرجاع نسخة</button><input type="file" id="rfile" accept=".json" hidden></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" data-act="backup">حفظ نسخة احتياطية</button><button class="btn" data-act="restore">استرجاع نسخة</button><input type="file" id="rfile" accept=".json" hidden><button class="btn" data-act="repimp">⤴ استرداد تقرير</button><input type="file" id="repfile" accept=".html,.htm,.json,text/html,application/json" hidden></div>
  <p class="note">آخر نسخة احتياطية: <b>${S.lastBak?esc(S.lastBak):'لم تُحفظ بعد'}</b></p>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" id="instbtn" data-act="install" ${deferredInstall?'':'hidden'}>تثبيت كتطبيق</button></div>
  <p class="note">للتثبيت على الآيباد: من قائمة المتصفح اختر "إضافة إلى الشاشة الرئيسية". بعد أول فتح يشتغل البرنامج بدون نت.</p>
@@ -417,16 +431,23 @@ function vQ(){const sc=score();const vis=BANK.filter(d=>!(d.fb&&!A.fb));
   <label class="f"><span>ما قاله المسؤول</span><textarea rows="2" data-qn="${esc(q.id)}" data-k="s">${esc(a.s)}</textarea></label>
   <label class="f"><span>ما وجدته فعلاً</span><textarea rows="2" data-qn="${esc(q.id)}" data-k="f">${esc(a.f)}</textarea></label>
   <label class="f"><span>ملاحظة إضافية</span><input data-qn="${esc(q.id)}" data-k="p" value="${esc(a.p)}"></label></div>
-  <label class="pbtn">إضافة صورة دليل<input type="file" accept="image/*" data-phq="${esc(q.id)}" hidden></label>${thumbs(a.ph,`data-pq="${esc(q.id)}"`)}</details></article>`})});
+  <label class="pbtn">📷 التقاط صورة دليل<input type="file" accept="image/*" capture="environment" data-phq="${esc(q.id)}" hidden></label>${thumbs(a.ph,`data-pq="${esc(q.id)}"`)}</details></article>`})});
  if(!h.includes('class="q'))h+=`<p class="mut">لا توجد أسئلة متبقية هنا${onlyOpen?' (كلها مجابة)':''}.</p>`;
  const i=vis.indexOf(d),nx=vis[i+1];
  if(nx)h+=`<button class="btn pri" data-dep="${esc(nx.id)}" style="margin-top:10px">القسم التالي: ${esc(nx.n)}</button>`;
  $('qlist').innerHTML=h}
+let showPr=false;
+const PK=[['lo','أقل سعر'],['av','متوسط السعر'],['hi','أعلى سعر']];
+function priceBox(types){A.prices=A.prices||{};
+ return `<div class="prc"><h3 style="margin-top:14px">أسعار أنواع الوحدات</h3><p class="note">كل نوع في سطر. الأنواع تُعدّل من خانة "أنواع الوحدات" في بيانات الزيارة. <button class="btn" data-tab="setup" style="min-height:32px;padding:2px 10px">تعديل الأنواع</button></p>
+ ${types.length?types.map(t=>{const v=A.prices[t]||{};return `<div class="prr"><b>${esc(t)}</b>${PK.map(([k,l])=>`<label class="f"><span>${l}</span><input type="number" inputmode="decimal" step="any" min="0" data-pt="${esc(t)}" data-pk="${k}" value="${esc(v[k])}"></label>`).join('')}</div>`}).join(''):'<p class="mut">لا توجد أنواع وحدات. أضفها من بيانات الزيارة.</p>'}</div>`}
+const priceRows=()=>{const P=A.prices||{};return A.types.split(/[،,]/).map(s=>s.trim()).filter(Boolean).map(t=>({t,...(P[t]||{})})).filter(x=>[x.lo,x.av,x.hi].some(v=>v!==undefined&&v!==''))};
 function vRooms(){const tg=Math.max(+C.sampMin||0,Math.ceil((+A.rooms||0)*(+C.samp||0)/100));const types=A.types.split(/[،,]/).map(s=>s.trim()).filter(Boolean);const ra=roomAvg();const rd=BANK.find(d=>d.id===C.roomDep);
  let h=`<div class="pn" style="margin-bottom:12px"><div class="grid2"><div><h2>فحص الوحدات</h2><p class="note">العينة المطلوبة: ${tg} وحدات على الأقل (${esc(C.samp)}% من الغرف). اختر وحدة من كل نوع، ووحدتين عشوائيتين بعد مغادرة، ووحدة خارج الخدمة، ووحدتين مسجلتين "شاغرة نظيفة" في النظام.</p></div>
  <div><div class="big">${A.rooms_.length}<span class="mut" style="font-size:18px"> / ${tg}</span></div><div class="mut">متوسط الدرجة ${ra===null?'–':(ra/20).toFixed(2)+' من 5'}</div></div>
  <div class="leg">${[5,4,3,2,1].map(n=>`<b>${n}</b><span>${DESC[n]}</span>`).join('')}</div></div>
- <button class="btn pri" data-act="addroom" style="margin-top:10px">إضافة وحدة</button></div>`;
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" data-act="addroom">إضافة وحدة</button><button class="btn" data-act="prices" aria-expanded="${showPr}">🏷️ أنواع الوحدات والأسعار</button></div>
+ ${showPr?priceBox(types):''}</div>`;
  A.rooms_.forEach((r,ri)=>{const av=ravg(r);
   h+=`<div class="rm"><div class="rmh"><label class="f"><span>رقم الوحدة</span><input data-r="${ri}" data-k="no" value="${esc(r.no)}"></label>
   <label class="f"><span>النوع</span><select data-r="${ri}" data-k="type">${types.map(t=>`<option ${r.type===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
@@ -435,7 +456,7 @@ function vRooms(){const tg=Math.max(+C.sampMin||0,Math.ceil((+A.rooms||0)*(+C.sa
   <div><b style="font-size:22px">${av===null?'–':av.toFixed(2)}</b> <span class="mut">من 5</span> <button class="btn" data-act="delroom" data-r="${ri}" style="float:left">حذف</button></div></div>
   ${ITEMS.map(it=>`<div class="it"><span>${esc(it.t)}</span><span class="st">${[1,2,3,4,5].map(n=>`<button title="${DESC[n]}" data-r="${ri}" data-it="${esc(it.id)}" data-s="${n}" class="${r.sc?.[it.id]===n?'on':''}">${n}</button>`).join('')}</span></div>`).join('')}
   <label class="f" style="margin-top:8px"><span>ملاحظات</span><textarea rows="2" data-r="${ri}" data-k="note">${esc(r.note)}</textarea></label>
-  <label class="pbtn">إضافة صورة للوحدة<input type="file" accept="image/*" data-phr="${ri}" hidden></label>${thumbs(r.ph,`data-pr="${ri}"`)}</div>`});
+  <label class="pbtn">📷 التقاط صورة للوحدة<input type="file" accept="image/*" capture="environment" data-phr="${ri}" hidden></label>${thumbs(r.ph,`data-pr="${ri}"`)}</div>`});
  if(!A.rooms_.length)h+=`<p class="mut">لم تُضف وحدات بعد.${rd&&+C.roomW?` فحص الوحدات يمثل ${esc(C.roomW)}% من درجة ${esc(rd.n)}.`:''}</p>`;
  $('v-rooms').innerHTML=h}
 function vKpi(){$('v-kpi').innerHTML=`<section class="pn"><h2>المؤشرات الرقمية</h2><p class="note">عبّئها قبل الزيارة من قائمة الدخل وتقارير النظام. لا تدخل في درجة الـ 100، وتظهر بجانبها في النتيجة والتقرير. عدّل المؤشرات وحدودها من الإعدادات.</p>
@@ -537,6 +558,7 @@ function repHTML(PH={}){const sc=score(),t=sc.total,R=C.rep,o=C.org;
   if(t!==null&&sc.prog<80)nar+=' النتيجة أولية لأن نسبة الإنجاز أقل من 80%.';
   h+=`<section><h2>الملخص التنفيذي</h2><div class="sum"><div class="dl">${dialSVG(t)}<b style="color:${t===null?'var(--mut)':CCOL(t)}">${t===null?'':esc(CLS(t))}</b></div><div><p>${nar}</p>${A.sum?`<p class="own">${esc(A.sum).replace(/\n/g,'<br>')}</p>`:''}
   <div class="stats">${[[sc.crit.length,'بنود حرجة غير مطبقة','r'],[z.length,'بنود غير مطبقة','r'],[p1.length,'بنود مطبقة جزئياً','a'],[A.rooms_.length,'وحدات مفحوصة',''],[iss.length,'إجراءات تصحيحية','']].map(([n,l,c])=>`<div><b class="${c}">${n}</b><small>${l}</small></div>`).join('')}</div></div></div></section>`}
+ if(R.free!==false&&String(A.free||'').trim())h+=`<section><h2>ملخص المدقق</h2><p class="own">${esc(A.free).replace(/\n/g,'<br>')}</p></section>`;
  if(R.visit)h+=`<section><h2>بيانات الزيارة</h2><div class="kvg">${[['اسم الفندق',A.hotel],['المدينة',A.city],['التصنيف',(+A.stars||0)+' نجوم'],['تاريخ التقييم',A.date],['عدد الغرف الإجمالي',A.rooms],['الغرف العاملة',A.open],['الغرف خارج الخدمة',A.ooo],['الإشغال وقت التقييم',A.occNow?A.occNow+'%':''],['عدد الموظفين',A.staff],['أنواع الوحدات',A.types],['مطعم أو إفطار',A.fb?'نعم':'لا'],['المدير العام',A.gm]].map(([l,v])=>`<div><small>${l}</small>${esc(v||'–')}</div>`).join('')}</div></section>`;
  if(R.deps)h+=`<section><h2>درجات الأقسام</h2><div class="sc"><table><thead><tr><th>القسم</th><th class="nu">الوزن</th><th class="nu">المُجاب</th><th style="width:30%">الأداء</th><th class="nu">الدرجة</th><th>المستوى</th></tr></thead><tbody>${ds.map(d=>{const x=sc.dep[d.id];return `<tr><td>${esc(d.n)}</td><td class="nu">${esc(d.w)}</td><td class="nu">${x.a}/${x.n}</td><td><span class="bar"><i style="width:${x.pct??0}%;background:${x.pct===null?'var(--ln)':CCOL(x.pct)}"></i></span></td><td class="nu"><b>${r(x.pct)}</b></td><td>${x.pct===null?'–':pill(...LVL(x.pct))}</td></tr>`}).join('')}</tbody></table></div>${ra!==null&&+C.roomW&&ds.some(d=>d.id===C.roomDep)?`<p class="nt">درجة ${esc(dn(C.roomDep))} تشمل فحص الوحدات بنسبة ${esc(C.roomW)}%.</p>`:''}</section>`;
  if(R.kpi&&kp.length)h+=`<section><h2>المؤشرات الرقمية</h2><div class="sc"><table><thead><tr><th>المؤشر</th><th class="nu">القيمة</th><th>المعيار</th><th>الحالة</th></tr></thead><tbody>${kp.map(k=>{const c=kc(k,A.kpi[k.k]);return `<tr><td>${esc(k.l)}</td><td class="nu"><b>${esc(A.kpi[k.k])}</b></td><td class="mu">${esc(k.h)}</td><td>${c?pill(c,{g:'ضمن المعيار',a:'قريب من الحد',r:'خارج المعيار'}[c]):'<span class="mu">للعلم</span>'}</td></tr>`}).join('')}</tbody></table></div></section>`;
@@ -548,6 +570,7 @@ function repHTML(PH={}){const sc=score(),t=sc.total,R=C.rep,o=C.org;
   h+=`<section><h2>فحص الوحدات</h2><p>فُحصت ${A.rooms_.length} وحدات بمتوسط <b>${ra===null?'–':(ra/20).toFixed(2)}</b> من 5${mm?`، منها ${mm} حالتها في النظام لا تطابق الواقع`:''}.</p>
   <div class="sc"><table><thead><tr><th>الوحدة</th><th>النوع</th><th>حالة النظام</th><th>المطابقة</th><th class="nu">المتوسط</th><th>ملاحظات</th></tr></thead><tbody>${A.rooms_.map(x=>{const av=ravg(x);return `<tr><td>${esc(x.no||'–')}</td><td>${esc(x.type)}</td><td>${esc(x.sys)}</td><td>${x.match==='0'?pill('r','غير مطابقة'):pill('g','مطابقة')}</td><td class="nu"><b>${av===null?'–':av.toFixed(2)}</b></td><td>${esc(x.note||'')}${phs(x.ph)}</td></tr>`}).join('')}</tbody></table></div>
   ${ia.length?`<h3>أضعف البنود في الوحدات</h3>${ia.map(x=>`<div class="dr2"><span>${esc(x.t)}</span><span class="bar"><i style="width:${x.v/5*100}%;background:${CCOL(x.v*20)}"></i></span><b>${x.v.toFixed(1)}</b></div>`).join('')}`:''}</section>`}
+ {const pr=priceRows(),fm=v=>v===undefined||v===''?'–':esc(v);if(R.prices!==false&&pr.length)h+=`<section><h2>أسعار أنواع الوحدات</h2><div class="sc"><table><thead><tr><th>نوع الوحدة</th><th class="nu">أقل سعر</th><th class="nu">متوسط السعر</th><th class="nu">أعلى سعر</th></tr></thead><tbody>${pr.map(x=>`<tr><td>${esc(x.t)}</td><td class="nu">${fm(x.lo)}</td><td class="nu">${fm(x.av)}</td><td class="nu">${fm(x.hi)}</td></tr>`).join('')}</tbody></table></div></section>`}
  if(R.plan)h+=`<section><h2>خطة العمل التصحيحية</h2>${iss.length?`<div class="sc"><table><thead><tr><th>الأولوية</th><th>المشكلة</th><th>القسم</th><th>التأثير</th><th>المسؤول</th><th>الموعد</th></tr></thead><tbody>${iss.map(x=>`<tr><td>${pill({'حرجة':'r','عالية':'a','متوسطة':'b'}[x.p]||'',x.p)}</td><td>${esc(x.t)}</td><td>${esc(dn(x.d))}</td><td>${esc(x.im)}</td><td>${esc(x.o)}</td><td class="nw">${esc(x.due||'–')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mu">لم تُسجّل إجراءات بعد. أضفها من تبويب المشكلات.</p>'}</section>`;
  if(R.rec){const own=String(A.rec||'').split('\n').map(s=>s.trim()).filter(Boolean),au=[];
   if(sc.crit.length)au.push(`إغلاق البنود الحرجة غير المطبقة (${sc.crit.length}) فوراً، لأنها تمس الترخيص أو السلامة وتحد من النتيجة.`);
@@ -558,10 +581,20 @@ function repHTML(PH={}){const sc=score(),t=sc.total,R=C.rep,o=C.org;
   h+=`<section><h2>التوصيات</h2>${own.length?`<ol>${own.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}${au.length?`<h3>توصيات مبنية على النتائج</h3><ol>${au.map(s=>`<li>${s}</li>`).join('')}</ol>`:''}${!own.length&&!au.length?'<p class="mu">لا توجد توصيات.</p>':''}</section>`}
  if(R.sign)h+=`<section class="sig">${[['المدقق',A.by],['المدير العام',A.gm],['الاعتماد','']].map(([l,n])=>`<div><small>${l}</small><b>${esc(n||'')}</b><span>التوقيع</span><span>التاريخ</span></div>`).join('')}</section>`;
  return h+`<footer><span>${esc(o.foot)}</span><span>${esc(refNo())} · أُعد في ${today()}</span></footer></article>`}
-const repDoc=async()=>{const PH=C.rep.ph?await pall(A.id+'/'):{};return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>تقرير التدقيق التشغيلي - ${esc(A.hotel||'فندق')}</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet"><style>body{margin:0;background:#eef1f7;padding:20px 12px;font-family:"Tajawal","IBM Plex Sans Arabic",Tahoma,sans-serif}.pb{display:block;margin:0 auto 14px;padding:10px 22px;border:0;border-radius:10px;background:#0d1834;color:#f6e2a0;font:inherit;font-weight:700;cursor:pointer}@media print{body{background:#fff;padding:0}.pb{display:none}}${RCSS}</style></head><body><button class="pb" onclick="print()">طباعة / حفظ PDF</button>${repHTML(PH)}</body></html>`};
-function vRep(){$('v-rep').innerHTML=`<div class="pn noprint" style="margin-bottom:12px"><div class="tools"><h2 style="margin:0;flex:1 1 200px">التقرير النهائي</h2><button class="btn pri" data-act="print">طباعة / حفظ PDF</button><button class="btn" data-act="rhtml">تنزيل التقرير</button><button class="btn" data-act="copy">نسخ النص</button><button class="btn" data-tab="cfg" data-go="org">إعدادات التقرير</button></div>
- <p class="note" id="rmsg">للحصول على PDF اختر "حفظ بتنسيق PDF" في نافذة الطباعة. ملف التقرير المنزّل يحمل صور الأدلة معه. الشعار واسم الجهة وأقسام التقرير من الإعدادات.</p>
- <div class="grid2"><label class="f"><span>الملخص التنفيذي (رأي المدقق)</span><textarea rows="4" data-f="sum">${esc(A.sum)}</textarea></label><label class="f"><span>توصيات المدقق (كل توصية في سطر)</span><textarea rows="4" data-f="rec">${esc(A.rec)}</textarea></label></div></div><div id="rp">${repHTML()}</div>`}
+const repDoc=async()=>{const ALL=await pall(A.id+'/'),PH=C.rep.ph?ALL:{};const DATA=JSON.stringify({kind:'hotel-audit-report',v:1,audit:A,cfg:C,photos:ALL}).replace(/</g,'\\u003c');return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>تقرير التدقيق التشغيلي - ${esc(A.hotel||'فندق')}</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet"><style>body{margin:0;background:#eef1f7;padding:20px 12px;font-family:"Tajawal","IBM Plex Sans Arabic",Tahoma,sans-serif}.pb{display:block;margin:0 auto 14px;padding:10px 22px;border:0;border-radius:10px;background:#0d1834;color:#f6e2a0;font:inherit;font-weight:700;cursor:pointer}@media print{body{background:#fff;padding:0}.pb{display:none}}${RCSS}</style></head><body><button class="pb" onclick="print()">طباعة / حفظ PDF</button>${repHTML(PH)}<script type="application/json" id="audit-data">${DATA}</`+`script></body></html>`};
+async function importRep(file){let x;const tx=await file.text();
+ try{if(/^\s*[{[]/.test(tx))x=JSON.parse(tx);else{const el=new DOMParser().parseFromString(tx,'text/html').getElementById('audit-data');if(!el){await ask('هذا التقرير لا يحمل بيانات الاسترداد (نُزّل من نسخة قديمة من البرنامج). نزّل التقرير من جديد ثم جرّب.');return}x=JSON.parse(el.textContent)}}catch(e){await ask('الملف غير صالح.');return}
+ if(x&&x.audits){await ask('هذا ملف نسخة احتياطية كاملة. استخدم زر "استرجاع نسخة" في بيانات الزيارة.');return}
+ const a=x&&x.audit;if(!a||!a.id||!a.ans){await ask('الملف غير صالح.');return}
+ const ex=S.audits[a.id];if(!await ask(ex?`تدقيق "${a.hotel||'بدون اسم'}" موجود على هذا الجهاز. استبداله بالنسخة التي في التقرير؟`:`استرداد تدقيق "${a.hotel||'بدون اسم'}" (${a.date||''}) على هذا الجهاز؟`))return;
+ a.prices=a.prices||{};a.free=a.free||'';S.audits[a.id]=a;
+ if(x.cfg&&Array.isArray(x.cfg.deps)&&(x.cfg.upd||0)>(C.upd||0)){C=merge(x.cfg);S.cfg=C;build()}
+ for(const [k,v] of Object.entries(x.photos||{}))await pput(k,v);
+ S.cur=a.id;A=a;save();tab='rep';render();scrollTo(0,0);const m=$('rmsg');if(m)m.textContent='تم استرداد التقرير. يمكنك التعديل عليه وإكماله من هذا الجهاز.'}
+function vRep(){$('v-rep').innerHTML=`<div class="pn noprint" style="margin-bottom:12px"><div class="tools"><h2 style="margin:0;flex:1 1 200px">التقرير النهائي</h2><button class="btn pri" data-act="print">طباعة / حفظ PDF</button><button class="btn" data-act="rhtml">تنزيل التقرير</button><button class="btn" data-act="repimp">⤴ استرداد تقرير</button><input type="file" id="repfile" accept=".html,.htm,.json,text/html,application/json" hidden><button class="btn" data-act="copy">نسخ النص</button><button class="btn" data-tab="cfg" data-go="org">إعدادات التقرير</button></div>
+ <p class="note" id="rmsg">للحصول على PDF اختر "حفظ بتنسيق PDF" في نافذة الطباعة. ملف التقرير المنزّل يحمل صور الأدلة وبيانات التدقيق معه، فتقدر ترفعه بزر "استرداد تقرير" في أي جهاز وتكمل عليه. الشعار واسم الجهة وأقسام التقرير من الإعدادات.</p>
+ <div class="grid2"><label class="f"><span>الملخص التنفيذي (رأي المدقق)</span><textarea rows="4" data-f="sum">${esc(A.sum)}</textarea></label><label class="f"><span>توصيات المدقق (كل توصية في سطر)</span><textarea rows="4" data-f="rec">${esc(A.rec)}</textarea></label></div>
+ <label class="f" style="margin-top:12px"><span>ملخص المدقق (نص حر خارج نقاط التقرير، يظهر في قسم مستقل)</span><textarea rows="6" data-f="free" placeholder="اكتب ملخصك هنا...">${esc(A.free)}</textarea></label></div><div id="rp">${repHTML()}</div>`}
 
 /* ---------- settings ---------- */
 const getP=p=>p.split('.').reduce((o,k)=>o?.[k],C);
@@ -569,8 +602,14 @@ const setP=(p,v)=>{const ks=p.split('.'),last=ks.pop();ks.reduce((o,k)=>o[k],C)[
 const inp=(p,v,t='t')=>`<input data-cp="${p}" data-ct="${t}" ${t==='n'?'type="number" step="any"':''} value="${esc(v)}">`;
 const chk=(p,v,l)=>`<label class="ck"><input type="checkbox" data-cp="${p}" data-ct="b" ${v?'checked':''}> ${l}</label>`;
 const ops=(p,i,n)=>`<span class="ops"><button class="ib" data-ca="up" data-cp="${p}" data-ci="${i}" ${i?'':'disabled'} aria-label="تحريك للأعلى">▲</button><button class="ib" data-ca="dn" data-cp="${p}" data-ci="${i}" ${i<n-1?'':'disabled'} aria-label="تحريك للأسفل">▼</button><button class="ib x" data-ca="del" data-cp="${p}" data-ci="${i}" aria-label="حذف">✕</button></span>`;
-const CS=[['deps','الأقسام والأسئلة'],['org','الجهة والتقرير'],['rooms','فحص الوحدات'],['kpi','المؤشرات'],['rules','التصنيف والقواعد'],['backup','نسخ واستعادة']];
+const CS=[['deps','الأقسام والأسئلة'],['org','الجهة والتقرير'],['rooms','فحص الوحدات'],['kpi','المؤشرات'],['rules','التصنيف والقواعد'],['backup','نسخ واستعادة'],['lock','كلمة المرور']];
 function vCfg(){let h=`<div class="cfgnav">${CS.map(([k,l])=>`<button data-cs="${k}" class="${cs===k?'on':''}">${l}</button>`).join('')}</div>`;
+ if(cs==='lock'){const on=!!lockGet();h+=`<section class="pn"><h2>كلمة المرور</h2><p class="note">تُطلب عند فتح البرنامج، وبعد ترك البرنامج في الخلفية أكثر من 5 دقائق. هي قفل على هذا الجهاز يمنع غيرك من فتح التدقيقات، لكنها لا تشفّر البيانات. لو نسيتها لا يمكن استرجاعها، فاحفظ نسخة احتياطية قبل التفعيل.</p>
+  <div class="grid2" style="max-width:640px">${on?`<label class="f"><span>كلمة المرور الحالية</span><input type="password" id="pw0" autocomplete="current-password"></label>`:''}
+  <label class="f"><span>${on?'كلمة المرور الجديدة':'كلمة المرور'}</span><input type="password" id="pw1" autocomplete="new-password"></label>
+  <label class="f"><span>تأكيد كلمة المرور</span><input type="password" id="pw2" autocomplete="new-password"></label></div>
+  <div class="tools" style="margin-top:12px"><button class="btn pri" data-act="pwset">${on?'تغيير كلمة المرور':'تفعيل كلمة المرور'}</button>${on?'<button class="btn" data-act="pwoff">إلغاء كلمة المرور</button><button class="btn" data-act="lock">🔒 قفل الآن</button>':''}</div>
+  <p class="note" id="pwmsg">${on?'كلمة المرور مفعّلة.':'كلمة المرور غير مفعّلة.'}</p></section>`}
  if(cs==='org')h+=`<section class="pn"><h2>الجهة وهوية التقرير</h2><div class="grid2">
   <label class="f"><span>اسم الجهة المدققة أو الشركة</span>${inp('org.name',C.org.name)}</label>
   <label class="f"><span>الإدارة أو الوحدة</span>${inp('org.unit',C.org.unit)}</label>
@@ -578,7 +617,7 @@ function vCfg(){let h=`<div class="cfgnav">${CS.map(([k,l])=>`<button data-cs="$
   <label class="f"><span>الشعار (PNG أو JPG)</span><input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label></div>
   ${/^data:image\//.test(C.org.logo||'')?`<div class="logo"><img src="${esc(C.org.logo)}" alt="الشعار"><button class="btn" data-ca="nologo">إزالة الشعار</button></div>`:''}
   <label class="f" style="margin-top:12px"><span>تذييل التقرير (سرية أو ملاحظة قانونية)</span><textarea rows="2" data-cp="org.foot" data-ct="t">${esc(C.org.foot)}</textarea></label></section>
-  <section class="pn" style="margin-top:12px"><h2>أقسام التقرير</h2><p class="note">اختر ما يظهر في التقرير النهائي.</p><div class="cks">${[['sum','الملخص التنفيذي'],['visit','بيانات الزيارة'],['deps','درجات الأقسام'],['kpi','المؤشرات الرقمية'],['crit','الملاحظات الحرجة'],['det','النتائج التفصيلية'],['all','كل الأسئلة في النتائج التفصيلية (لا الفجوات فقط)'],['rooms','فحص الوحدات'],['plan','خطة العمل التصحيحية'],['rec','التوصيات'],['ph','صور الأدلة'],['sign','الاعتماد والتوقيعات']].map(([k,l])=>chk('rep.'+k,C.rep[k],l)).join('')}</div></section>`;
+  <section class="pn" style="margin-top:12px"><h2>أقسام التقرير</h2><p class="note">اختر ما يظهر في التقرير النهائي.</p><div class="cks">${[['sum','الملخص التنفيذي'],['free','ملخص المدقق (نص حر)'],['visit','بيانات الزيارة'],['deps','درجات الأقسام'],['kpi','المؤشرات الرقمية'],['crit','الملاحظات الحرجة'],['det','النتائج التفصيلية'],['all','كل الأسئلة في النتائج التفصيلية (لا الفجوات فقط)'],['rooms','فحص الوحدات'],['prices','أسعار أنواع الوحدات'],['plan','خطة العمل التصحيحية'],['rec','التوصيات'],['ph','صور الأدلة'],['sign','الاعتماد والتوقيعات']].map(([k,l])=>chk('rep.'+k,C.rep[k],l)).join('')}</div></section>`;
  if(cs==='deps'){const ws=BANK.reduce((a,d)=>a+(+d.w||0),0);if(cdep>=BANK.length)cdep=0;const D=BANK[cdep];
   h+=`<section class="pn"><div class="tools"><h2 style="margin:0;flex:1 1 200px">الأقسام وأوزانها</h2><span class="mut">مجموع الأوزان <b id="wsum">${ws}</b></span><button class="btn pri" data-ca="add" data-cp="deps" data-tpl="dep">إضافة قسم</button></div>
   <p class="note">الوزن نسبي: النتيجة متوسط مرجّح لدرجات الأقسام، فلا يلزم أن يكون المجموع 100.</p>
@@ -667,6 +706,7 @@ document.body.addEventListener('click',async e=>{
  if(act==='new'){const a=blank();S.audits[a.id]=a;S.cur=a.id;A=a;save();tab='setup';render()}
  if(act==='open'){S.cur=b.dataset.id;A=S.audits[S.cur];save();render()}
  if(act==='del'){if(!await ask('حذف هذا التدقيق نهائياً؟ لا يمكن التراجع.'))return;{const pre=b.dataset.id+'/';pall(pre).then(o=>Object.keys(o).forEach(pdel))}delete S.audits[b.dataset.id];if(!Object.keys(S.audits).length){const a=blank();S.audits[a.id]=a}if(!S.audits[S.cur])S.cur=Object.keys(S.audits)[0];A=S.audits[S.cur];save();render()}
+ if(act==='prices'){showPr=!showPr;render();return}
  if(act==='addroom'){const t=A.types.split(/[،,]/).map(s=>s.trim()).filter(Boolean);A.rooms_.push({no:'',type:t[0]||'',sys:'شاغرة نظيفة',match:'1',sc:{},note:''});save();render()}
  if(act==='delroom'){if(!await ask('حذف هذه الوحدة من الفحص؟'))return;A.rooms_.splice(+b.dataset.r,1);save();render()}
  if(act==='addiss'){A.iss.push({t:'',d:dep,im:'',o:'',p:'عالية',due:''});save();render()}
@@ -677,6 +717,15 @@ document.body.addEventListener('click',async e=>{
  if(act==='backup'){b.disabled=true;const ph=await pall('');const d=new Date();S.lastBak=today()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');S.bakAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}dlFile('نسخة احتياطية التدقيق '+today()+'.json',JSON.stringify({...S,photos:ph}),'application/json');b.disabled=false;render()}
  if(act==='install'&&deferredInstall){deferredInstall.prompt();deferredInstall=null;b.hidden=true}
  if(act==='restore')$('rfile').click();
+ if(act==='lock'){showLock();return}
+ if(act==='pwset'){const m=$('pwmsg'),p1=$('pw1').value,p2=$('pw2').value,L=lockGet();
+  if(L&&!await pwOk($('pw0').value)){m.textContent='كلمة المرور الحالية غير صحيحة.';return}
+  if(p1.length<4){m.textContent='كلمة المرور لازم تكون 4 خانات أو أكثر.';return}
+  if(p1!==p2){m.textContent='التأكيد لا يطابق كلمة المرور.';return}
+  const s=nid();try{localStorage.setItem(LK,JSON.stringify({s,h:await pwHash(s,p1)}))}catch(e){m.textContent='تعذّر الحفظ.';return}
+  render();$('pwmsg').textContent=L?'تم تغيير كلمة المرور.':'تم تفعيل كلمة المرور.';return}
+ if(act==='pwoff'){const m=$('pwmsg');if(!await pwOk($('pw0').value)){m.textContent='اكتب كلمة المرور الحالية أولاً.';return}localStorage.removeItem(LK);render();$('pwmsg').textContent='أُلغيت كلمة المرور.';return}
+ if(act==='repimp')$('repfile').click();
  if(act==='print'){tab='rep';render();scrollTo(0,0);setTimeout(()=>print(),500)}
  if(act==='rhtml'){const ok=await down(fname('html'),new Blob([await repDoc()],{type:'text/html'}));$('rmsg').textContent=ok?'نُزّل التقرير كملف يُفتح في أي متصفح ويُطبع PDF، ومعه صور الأدلة.':'تعذّر التنزيل.'}
 });
@@ -686,6 +735,7 @@ document.body.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.qn){const a=A.ans[t.dataset.qn]||(A.ans[t.dataset.qn]={});a[t.dataset.k]=t.value;save();return}
  if(t.dataset.r!==undefined&&t.dataset.k){A.rooms_[+t.dataset.r][t.dataset.k]=t.value;save();return}
  if(t.dataset.kpi){A.kpi[t.dataset.kpi]=t.value;const k=KPIS.find(x=>x.k===t.dataset.kpi);const d=[...document.querySelectorAll('.dot')].find(x=>x.id==='d-'+k.k);if(d)d.className='dot '+kc(k,t.value);save();return}
+ if(t.dataset.pt!==undefined){A.prices=A.prices||{};(A.prices[t.dataset.pt]=A.prices[t.dataset.pt]||{})[t.dataset.pk]=t.value;save();return}
  if(t.dataset.i!==undefined){A.iss[+t.dataset.i][t.dataset.k]=t.value;save();return}
  if(t.id==='onlyopen'){onlyOpen=t.checked;render()}
  if(t.id==='autoadv'){S.pref.auto=t.checked;save()}});
@@ -696,6 +746,7 @@ render();
 
 /* ---------- photos, backup, offline ---------- */
 document.body.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='repfile'&&t.files[0]){const f=t.files[0];t.value='';await importRep(f);return}
  if(t.id==='rfile'&&t.files[0]){try{const x=JSON.parse(await t.files[0].text());if(!x.audits)throw 0;if(!await ask('دمج النسخة مع التدقيقات الموجودة؟ التدقيق بنفس الرقم يُستبدل بالأحدث.'))return;Object.values(x.audits).forEach(r=>{const l=S.audits[r.id];if(!l||(r.upd||0)>=(l.upd||0))S.audits[r.id]=r});if(x.cfg&&Array.isArray(x.cfg.deps)&&(x.cfg.upd||0)>(C.upd||0)){C=merge(x.cfg);S.cfg=C;build()}for(const [k,v] of Object.entries(x.photos||{}))await pput(k,v);if(!S.audits[S.cur])S.cur=Object.keys(S.audits)[0];A=S.audits[S.cur];save();render()}catch(err){await ask('الملف غير صالح.')}t.value='';return}
  if(!(t.dataset.phq||t.dataset.phr!==undefined)||!t.files.length)return;
  for(const f of t.files){try{const v=await shrink(f);const k=A.id+'/'+(t.dataset.phq||('room'+t.dataset.phr))+'/'+nid();await pput(k,v);if(t.dataset.phq){const a=A.ans[t.dataset.phq]||(A.ans[t.dataset.phq]={});(a.ph=a.ph||[]).push(k)}else{const r=A.rooms_[+t.dataset.phr];(r.ph=r.ph||[]).push(k)}}catch(err){await ask('تعذّر حفظ الصورة. قد تكون مساحة التخزين ممتلئة.')}}
