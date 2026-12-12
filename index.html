@@ -124,6 +124,8 @@ h3{font-size:17px;margin:18px 0 8px}
     <button data-tab="setup" class="on">بيانات الزيارة</button>
     <button data-tab="q">الأسئلة</button>
     <button data-tab="rooms">فحص الوحدات</button>
+    <button data-tab="kit">المطبخ والشيف</button>
+    <button data-tab="mnt">الصيانة</button>
     <button data-tab="kpi">المؤشرات</button>
     <button data-tab="iss">المشكلات</button>
     <button data-tab="res">النتيجة</button>
@@ -186,7 +188,18 @@ th{font-size:14px;color:var(--mut);font-weight:500}
 .prr>b{align-self:center}
 @media(max-width:600px){.prr{grid-template-columns:repeat(3,minmax(0,1fr))}.prr>b{grid-column:1/-1}}
 </style>
+<style>
+.kst{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin-top:8px}
+.kst div{border:1px solid var(--ln);border-radius:12px;padding:8px 12px;background:var(--bg);display:flex;flex-direction:column}
+.kst small{color:var(--mut);font-size:13px}.kst b{font-size:22px;line-height:1.3;font-variant-numeric:tabular-nums}.kst .mut{font-size:12px}
+.ktb td{padding:4px 6px;vertical-align:middle}.ktb input,.ktb select,.ktb textarea{min-width:92px;padding:7px 8px}.ktb td:first-child input{min-width:150px}
+.ktb textarea{min-width:200px;resize:vertical}.ktb input[data-mp$=".loc"]{min-width:180px}
+tr.kto td{font-weight:700;background:light-dark(#faf5ea,#0e1730)}
+td.nu,th.nu{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>
 <main id="v-rooms" hidden></main>
+<main id="v-kit" hidden></main>
+<main id="v-mnt" hidden></main>
 <main id="v-kpi" hidden></main>
 <main id="v-iss" hidden></main>
 <style>
@@ -306,6 +319,23 @@ const DEF_BANK=[
   ['العاملون لديهم شهادات صحية سارية',1,'c'],['سجلات درجات حرارة الثلاجات موجودة',1],['يُطبّق الأقدم أولاً FIFO/FEFO',1],['المطبخ والمعدات نظيفة ومعقمة وفق جدول',1],['لا توجد مواد منتهية الصلاحية',1,'c']]},
  {t:'التكلفة والمبيعات',ev:'تقرير مبيعات المطعم وتكلفة الأغذية',q:[
   ['تكلفة الإفطار للنزيل محسوبة ومُتابعة',1],['توجد وصفات معيارية',3],['يُتابع الهدر',1],['المبيعات تُطابق مع الإيراد المسجل',1],['توجد عقود موردين',2]]}]},
+{id:'KIT',n:'المطبخ والشيف والتكاليف',w:8,fb:1,subs:[
+ {t:'بيانات التشغيل والإنتاج',ev:'جدول الإنتاج اليومي، كشف الوجبات لكل فرع',q:[
+  ['يوجد جدول إنتاج يومي معتمد',1,'q'],['عدد الوجبات اليومية مسجل لكل فرع ولكل وجبة (إفطار، غداء، عشاء)',1,'q'],['الطاقة الإنتاجية القصوى للمطبخ معروفة',2],['وجبات الموظفين مسجلة ومفصولة عن وجبات النزلاء',1],['طلبات الروم سيرفس مسجلة',2],['نقل الطعام بين الفنادق موثّق بسند وتوقيت ودرجة حرارة',1,'q']]},
+ {t:'الشيف والعمالة',ev:'كشف الرواتب، جدول الورديات، سجل الإضافي',q:[
+  ['عدد الطهاة والعمال مناسب لعدد الوجبات',1,'q'],['يوجد جدول ورديات وساعات عمل معتمد',1],['العمل الإضافي معتمد ومُتابع',1],['يوجد بدلاء للإجازات',2],['توجد خطة تدريب للعاملين',2]]},
+ {t:'الوصفات والحصص',ev:'ملف الوصفات المعتمدة، ووزن حصة عشوائية أمامك',q:[
+  ['توجد وصفات معتمدة لكل صنف',1,'q'],['وزن الحصة الغذائية محدد ومُطبّق',1,'q'],['تُوزن المواد قبل التحضير وبعده',2],['توجد تكلفة معيارية لكل وجبة',2,'q'],['توجد خطة لتقليل تكلفة الطعام',2]]},
+ {t:'المواد الغذائية والمخزون',ev:'3 فواتير شراء مع سندات الاستلام والصرف، وعدّ 5 أصناف',q:[
+  ['يوجد طلب شراء معتمد لكل عملية شراء',1],['الكميات المستلمة مطابقة للفواتير',1,'q'],['تُستلم المواد وفق مواصفات معتمدة',1],['توجد أسعار مقارنة بين الموردين',1],['يُصرف من المخزن بموجب سند',1,'q'],['يوجد جرد يومي وأسبوعي وشهري',1,'q'],['لا يوجد فرق بين الكمية المصروفة والكمية المستخدمة',2]]},
+ {t:'الهدر والتالف',ev:'سجل الهدر لآخر 7 أيام',q:[
+  ['يُسجّل الهدر يومياً بالكمية والقيمة',1,'q'],['توجد قائمة بالمواد التالفة وسبب التلف',1],['تُسجّل الوجبات المرتجعة',1],['لا توجد مواد منتهية الصلاحية في المخزن أو الثلاجات',1,'cq']]},
+ {t:'الجودة والسلامة الغذائية',ev:'جولة في المطبخ والثلاجات، والسجلات الصحية',q:[
+  ['يوجد سجل درجات حرارة الثلاجات والفريزرات',1,'cq'],['يوجد سجل استلام الأغذية',1],['يُطبّق الأقدم أولاً FIFO / FEFO',1,'q'],['توجد سجلات تنظيف وتعقيم',1],['جميع العاملين لديهم شهادات صحية سارية',1,'cq'],['اللحوم النيئة مفصولة عن الأطعمة الجاهزة',1,'c'],['توجد خطة للتعامل مع حالات التسمم الغذائي',2],['يُحتفظ بعينات الوجبات حسب السياسة المعتمدة',2],['لا توجد مخالفات صحية سابقة غير مغلقة',1],['توجد قائمة فحص يومية للشيف',1]]},
+ {t:'المعدات والصيانة',ev:'سجل المعدات وعقود الصيانة، وجولة على المعدات',q:[
+  ['توجد قائمة بمعدات المطبخ وقيمتها وتاريخ شرائها',1],['لا توجد معدات متوقفة دون بلاغ صيانة',1,'q'],['يوجد برنامج صيانة وقائية لمعدات المطبخ',2],['الضمانات وعقود الصيانة متابعة',2],['أدوات القياس والوزن معايرة',2],['الشفاطات وفلاترها نظيفة ومصانة',1,'c']]},
+ {t:'التكاليف والتقارير',ev:'تقرير تكلفة الشهر الماضي وتوزيعه على الفروع',q:[
+  ['تُحسب تكلفة الوجبة الفعلية شهرياً',1,'q'],['تُوزّع التكاليف على الفروع حسب الاستهلاك الفعلي لا بالتساوي',1,'q'],['تُتابع الكهرباء والمياه والغاز للمطبخ بعدادات أو فواتير منفصلة',2],['تُقارن التكلفة الفعلية بالميزانية',2],['تكلفة المواد المستهلكة تُحسب من الجرد (أول المدة + المشتريات − آخر المدة)',2]]}]},
 {id:'IT',n:'تقنية المعلومات',w:2,subs:[
  {t:'الأنظمة',ev:'اسأل عن آخر نسخة احتياطية واطلب رؤيتها',q:[
   ['جميع الأنظمة تعمل بكفاءة',1],['توجد نسخ احتياطية للبيانات',1,'q'],['صلاحيات المستخدمين محددة',1],['الإنترنت والواي فاي مستقر في الغرف',1],['توجد عقود دعم للأنظمة',2]]}]}
@@ -330,7 +360,7 @@ const DEF_CLS=[{m:90,t:'ممتاز – تشغيل منضبط'},{m:80,t:'جيد �
 function defCfg(){
  const deps=DEF_BANK.map(d=>{let n=0;return {id:d.id,n:d.n,w:d.w,fb:!!d.fb,subs:d.subs.map(s=>({t:s.t,ev:s.ev,q:s.q.map(x=>{n++;return {id:d.id+'-'+String(n).padStart(2,'0'),t:x[0],st:x[1],c:(x[2]||'').includes('c'),qk:(x[2]||'').includes('q')}})}))}});
  return {v:1,upd:0,org:{name:'',unit:'إدارة التدقيق التشغيلي',prep:'',logo:'',foot:'هذا التقرير سري ومخصص لإدارة الفندق والجهة المالكة فقط.'},deps,items:DEF_ITEMS.map((t,i)=>({id:String(i),t})),kpis:DEF_KPIS.map(x=>({...x})),cls:DEF_CLS.map(x=>({...x})),cap:59,gc:80,ac:60,roomDep:'HK',roomW:30,samp:10,sampMin:8,
-  rep:{sum:true,visit:true,deps:true,kpi:true,crit:true,det:true,all:false,rooms:true,prices:true,plan:true,rec:true,free:true,sign:true,ph:true}}}
+  rep:{kit:true,mnt:true,sum:true,visit:true,deps:true,kpi:true,crit:true,det:true,all:false,rooms:true,prices:true,plan:true,rec:true,free:true,sign:true,ph:true}}}
 function merge(c){const d=defCfg();if(!c||!Array.isArray(c.deps))return d;const o={...d,...c};o.org={...d.org,...(c.org||{})};o.rep={...d.rep,...(c.rep||{})};return o}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -359,6 +389,7 @@ showLock();
 let S={audits:{},cur:null};
 try{const x=JSON.parse(localStorage.getItem(LS)||'null');if(x&&x.audits)S=x}catch(e){}
 let C=S.cfg=merge(S.cfg);
+if(!C.kitMig){if(!C.deps.some(d=>d.id==='KIT')){const k=defCfg().deps.find(d=>d.id==='KIT');if(k)C.deps.push(k)}C.kitMig=1;S.cfg=C}
 let BANK=[],Q=[],ITEMS=[],KPIS=[];
 function build(){BANK=C.deps;ITEMS=C.items;KPIS=C.kpis;Q=[];BANK.forEach(d=>d.subs.forEach((s,si)=>s.q.forEach(q=>Q.push({id:q.id,d:d.id,s:si,t:q.t,st:+q.st||1,c:!!q.c,qk:!!q.qk}))))}
 build();
@@ -571,6 +602,7 @@ function repHTML(PH={}){const sc=score(),t=sc.total,R=C.rep,o=C.org;
   <div class="sc"><table><thead><tr><th>الوحدة</th><th>النوع</th><th>حالة النظام</th><th>المطابقة</th><th class="nu">المتوسط</th><th>ملاحظات</th></tr></thead><tbody>${A.rooms_.map(x=>{const av=ravg(x);return `<tr><td>${esc(x.no||'–')}</td><td>${esc(x.type)}</td><td>${esc(x.sys)}</td><td>${x.match==='0'?pill('r','غير مطابقة'):pill('g','مطابقة')}</td><td class="nu"><b>${av===null?'–':av.toFixed(2)}</b></td><td>${esc(x.note||'')}${phs(x.ph)}</td></tr>`}).join('')}</tbody></table></div>
   ${ia.length?`<h3>أضعف البنود في الوحدات</h3>${ia.map(x=>`<div class="dr2"><span>${esc(x.t)}</span><span class="bar"><i style="width:${x.v/5*100}%;background:${CCOL(x.v*20)}"></i></span><b>${x.v.toFixed(1)}</b></div>`).join('')}`:''}</section>`}
  {const pr=priceRows(),fm=v=>v===undefined||v===''?'–':esc(v);if(R.prices!==false&&pr.length)h+=`<section><h2>أسعار أنواع الوحدات</h2><div class="sc"><table><thead><tr><th>نوع الوحدة</th><th class="nu">أقل سعر</th><th class="nu">متوسط السعر</th><th class="nu">أعلى سعر</th></tr></thead><tbody>${pr.map(x=>`<tr><td>${esc(x.t)}</td><td class="nu">${fm(x.lo)}</td><td class="nu">${fm(x.av)}</td><td class="nu">${fm(x.hi)}</td></tr>`).join('')}</tbody></table></div></section>`}
+ h+=kitRep();
  if(R.plan)h+=`<section><h2>خطة العمل التصحيحية</h2>${iss.length?`<div class="sc"><table><thead><tr><th>الأولوية</th><th>المشكلة</th><th>القسم</th><th>التأثير</th><th>المسؤول</th><th>الموعد</th></tr></thead><tbody>${iss.map(x=>`<tr><td>${pill({'حرجة':'r','عالية':'a','متوسطة':'b'}[x.p]||'',x.p)}</td><td>${esc(x.t)}</td><td>${esc(dn(x.d))}</td><td>${esc(x.im)}</td><td>${esc(x.o)}</td><td class="nw">${esc(x.due||'–')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mu">لم تُسجّل إجراءات بعد. أضفها من تبويب المشكلات.</p>'}</section>`;
  if(R.rec){const own=String(A.rec||'').split('\n').map(s=>s.trim()).filter(Boolean),au=[];
   if(sc.crit.length)au.push(`إغلاق البنود الحرجة غير المطبقة (${sc.crit.length}) فوراً، لأنها تمس الترخيص أو السلامة وتحد من النتيجة.`);
@@ -617,7 +649,7 @@ function vCfg(){let h=`<div class="cfgnav">${CS.map(([k,l])=>`<button data-cs="$
   <label class="f"><span>الشعار (PNG أو JPG)</span><input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label></div>
   ${/^data:image\//.test(C.org.logo||'')?`<div class="logo"><img src="${esc(C.org.logo)}" alt="الشعار"><button class="btn" data-ca="nologo">إزالة الشعار</button></div>`:''}
   <label class="f" style="margin-top:12px"><span>تذييل التقرير (سرية أو ملاحظة قانونية)</span><textarea rows="2" data-cp="org.foot" data-ct="t">${esc(C.org.foot)}</textarea></label></section>
-  <section class="pn" style="margin-top:12px"><h2>أقسام التقرير</h2><p class="note">اختر ما يظهر في التقرير النهائي.</p><div class="cks">${[['sum','الملخص التنفيذي'],['free','ملخص المدقق (نص حر)'],['visit','بيانات الزيارة'],['deps','درجات الأقسام'],['kpi','المؤشرات الرقمية'],['crit','الملاحظات الحرجة'],['det','النتائج التفصيلية'],['all','كل الأسئلة في النتائج التفصيلية (لا الفجوات فقط)'],['rooms','فحص الوحدات'],['prices','أسعار أنواع الوحدات'],['plan','خطة العمل التصحيحية'],['rec','التوصيات'],['ph','صور الأدلة'],['sign','الاعتماد والتوقيعات']].map(([k,l])=>chk('rep.'+k,C.rep[k],l)).join('')}</div></section>`;
+  <section class="pn" style="margin-top:12px"><h2>أقسام التقرير</h2><p class="note">اختر ما يظهر في التقرير النهائي.</p><div class="cks">${[['sum','الملخص التنفيذي'],['free','ملخص المدقق (نص حر)'],['visit','بيانات الزيارة'],['deps','درجات الأقسام'],['kpi','المؤشرات الرقمية'],['crit','الملاحظات الحرجة'],['det','النتائج التفصيلية'],['all','كل الأسئلة في النتائج التفصيلية (لا الفجوات فقط)'],['rooms','فحص الوحدات'],['prices','أسعار أنواع الوحدات'],['kit','المطبخ والشيف والتكاليف'],['mnt','الصيانة'],['plan','خطة العمل التصحيحية'],['rec','التوصيات'],['ph','صور الأدلة'],['sign','الاعتماد والتوقيعات']].map(([k,l])=>chk('rep.'+k,C.rep[k],l)).join('')}</div></section>`;
  if(cs==='deps'){const ws=BANK.reduce((a,d)=>a+(+d.w||0),0);if(cdep>=BANK.length)cdep=0;const D=BANK[cdep];
   h+=`<section class="pn"><div class="tools"><h2 style="margin:0;flex:1 1 200px">الأقسام وأوزانها</h2><span class="mut">مجموع الأوزان <b id="wsum">${ws}</b></span><button class="btn pri" data-ca="add" data-cp="deps" data-tpl="dep">إضافة قسم</button></div>
   <p class="note">الوزن نسبي: النتيجة متوسط مرجّح لدرجات الأقسام، فلا يلزم أن يكون المجموع 100.</p>
@@ -676,14 +708,214 @@ function rows(){const sc=score();const r=[['تقرير التدقيق التشغ
  r.push([],['الوحدة','النوع','حالة النظام','مطابقة',...ITEMS.map(it=>it.t),'المتوسط','ملاحظات']);
  A.rooms_.forEach(x=>{const v=ravg(x);r.push([x.no,x.type,x.sys,x.match==='0'?'لا':'نعم',...ITEMS.map(it=>x.sc?.[it.id]??''),v===null?'':v.toFixed(2),x.note||''])});
  r.push([],['المؤشر','القيمة']);KPIS.forEach(k=>r.push([k.l,A.kpi[k.k]??'']));
- r.push([],['المشكلة','القسم','التأثير','المسؤول','الأولوية','الموعد']);A.iss.forEach(x=>r.push([x.t,BANK.find(d=>d.id===x.d)?.n||'',x.im,x.o,x.p,x.due]));return r}
+ r.push([],['المشكلة','القسم','التأثير','المسؤول','الأولوية','الموعد']);A.iss.forEach(x=>r.push([x.t,BANK.find(d=>d.id===x.d)?.n||'',x.im,x.o,x.p,x.due]));
+ if(A.mnt&&A.mnt.wo.length){r.push([],['رقم البلاغ','الموقع','العطل','النوع','الأولوية','الحالة','الفتح','الإغلاق','التكلفة','المسؤول']);A.mnt.wo.forEach(w=>r.push([w.no,w.loc,w.t,w.cat,w.p,w.st,w.op,w.cl,w.cost,w.who]))}
+ if(A.kit){r.push([]);kitRows().forEach(x=>r.push(x))}
+ return r}
 const csv=()=>'﻿'+rows().map(r=>r.map(c=>{c=String(c??'');return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n');
 const txt=()=>rows().map(r=>r.join(' | ')).join('\n');
 const fname=ext=>('تقرير تدقيق '+(A.hotel||'فندق')+' '+A.date).replace(/[\\/:*?"<>|#&'()]/g,'').trim()+'.'+ext;
 function dlFile(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 async function down(name,blob){try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return true}catch(e){return false}}
 function ask(t){return new Promise(res=>{$('dlgt').textContent=t;$('dlg').hidden=false;$('dlgy').onclick=()=>{$('dlg').hidden=true;res(true)};$('dlgn').onclick=()=>{$('dlg').hidden=true;res(false)}})}
-function render(){hdr();({setup:vSetup,q:vQ,rooms:vRooms,kpi:vKpi,iss:vIss,res:vRes,rep:vRep,cfg:vCfg})[tab]();document.querySelectorAll('main').forEach(m=>m.hidden=m.id!=='v-'+tab);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));document.body.classList.toggle('rep',tab==='rep');fillThumbs()}
+function render(){hdr();({setup:vSetup,q:vQ,rooms:vRooms,kit:vKit,mnt:vMnt,kpi:vKpi,iss:vIss,res:vRes,rep:vRep,cfg:vCfg})[tab]();document.querySelectorAll('main').forEach(m=>m.hidden=m.id!=='v-'+tab);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));document.body.classList.toggle('rep',tab==='rep');fillThumbs()}
+
+/* ---------- kitchen & chef audit + maintenance ---------- */
+const K_FOOD=['الأرز','الدجاج','اللحوم','البيض','الأجبان','الخضار','الفواكه','الألبان','العصائر','الزيوت','المخبوزات','المواد الأخرى'];
+const K_OPEX=[['elec','الكهرباء','energy','الفاتورة أو قراءة العداد'],['water','المياه','energy','الاستهلاك الشهري'],['gas','الغاز','energy','عدد الأسطوانات أو استهلاك الشبكة'],['house','سكن العاملين','hours','تكلفة السكن الشهرية'],['board','الإعاشة (وجبات الموظفين)','hours','التكلفة الشهرية'],['maint','الصيانة','meals','معدات وأجهزة المطبخ'],['clean','المنظفات ومواد التعقيم','meals',''],['pest','مكافحة الحشرات','use','التكلفة الدورية ÷ الأشهر'],['trans','النقل والتوزيع بين الفروع','use','نقل الوجبات'],['uni','الزي الرسمي','hours','الملابس والأحذية'],['tools','الأدوات الصغيرة','meals','سكاكين، أوانٍ، صوانٍ'],['train','التدريب','hours','الدورات'],['tel','الاتصالات','use','إن وجدت'],['adm','مصروفات إدارية مشتركة','meals',''],['oth','مصروفات أخرى','meals','أي مصروف غير مدرج']];
+const K_STAFF=['الشيف التنفيذي','مساعد الشيف','طهاة','عمال المطبخ','عمال النظافة'];
+const K_EQ=['الأفران','الثلاجات والفريزرات','أجهزة الطبخ','الشفاطات','غسالات الصحون','الطاولات وأسطح التحضير','أجهزة التقطيع والفرم','أدوات القياس والوزن'];
+const K_EVAL=[['جودة الطعام',15],['الالتزام بالوصفات',10],['التحكم في التكلفة',15],['إدارة المخزون',10],['تقليل الهدر',10],['إدارة العمالة',10],['النظافة والسلامة',15],['الالتزام بمواعيد الوجبات',5],['التعاون مع الإدارات',5],['التقارير والانضباط',5]];
+const KB=[['meals','الوجبات المكافئة'],['bf','وجبات الإفطار'],['hours','ساعات العمل'],['energy','استهلاك الطاقة'],['use','المساحة / الاستخدام']];
+const KS=[['info','التشغيل والفروع'],['staff','العمالة والرواتب'],['food','المواد الغذائية'],['opex','التكاليف التشغيلية'],['eq','المعدات والإهلاك'],['eval','تقييم الشيف'],['res','النتائج والتوزيع']];
+const M_CAT=['كهرباء','سباكة','تكييف','مطبخ ومعدات','نجارة وأثاث','مصاعد','أخرى'];
+const M_ST=['مفتوح','قيد التنفيذ','مغلق'];
+let ks='info';
+const N=v=>{const x=parseFloat(String(v??'').replace(/[,،\s]/g,''));return isFinite(x)?x:0};
+const has=v=>v!==undefined&&v!==null&&String(v).trim()!=='';
+const fm=(v,d=0)=>v===null||v===undefined||!isFinite(v)?'–':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function kitGet(){if(!A.kit){A.kit={type:'',meals:'',days:30,cap:'',month:today().slice(0,7),staffMeals:'',rs:'',move:'',budget:'',fbudget:'',w:{b:1,l:1.5,d:1.5},
+ br:Array.from({length:8},(_,i)=>({n:'الفندق '+(i+1),b:'',l:'',d:'',g:'',h:'',e:'',u:''})),
+ staff:K_STAFF.map(r=>({r,nm:'',n:'',s:'',ot:'',hr:''})),payB:'hours',
+ food:{o:'',c:'',x:'',w:'',ret:'',it:K_FOOD.map(t=>({t,q:'',p:''}))},foodB:'meals',
+ ox:K_OPEX.map(([k,l,b])=>({k,l,v:'',b,ev:''})),
+ eq:K_EQ.map(t=>({t,n:'',st:'يعمل',dt:'',v:'',life:'',wr:'',mc:'',rent:''})),depB:'meals',ev:{},evn:'',note:''}}
+ return A.kit}
+function mntGet(){if(!A.mnt)A.mnt={wo:[],note:'',pm:''};return A.mnt}
+const kSet=(o,p,v)=>{const ks_=p.split('.'),last=ks_.pop();ks_.reduce((x,k)=>x[k],o)[last]=v};
+const kGetP=(o,p)=>p.split('.').reduce((x,k)=>x?.[k],o);
+function eqDep(e,month){const v=N(e.v),life=N(e.life);if(e.rent==='1'||!v||!life)return 0;const m=v/(life*12);
+ if(has(e.dt)&&month){const [y1,m1]=String(e.dt).split('-').map(Number),[y2,m2]=String(month).split('-').map(Number);if(y1&&y2){const age=(y2-y1)*12+(m2-(m1||1));if(age<0||age>=life*12)return 0}}return m}
+function kcalc(K){K=K||kitGet();const w={b:N(K.w.b)||1,l:N(K.w.l)||1,d:N(K.w.d)||1};
+ const br=K.br.map(b=>({n:b.n,b:N(b.b),l:N(b.l),d:N(b.d),eq:N(b.b)*w.b+N(b.l)*w.l+N(b.d)*w.d,hours:N(b.h),energy:N(b.e),use:N(b.u),bf:N(b.b)}));
+ br.forEach(b=>{b.meals=b.b+b.l+b.d;b.mealsEq=b.eq});
+ const purch=K.food.it.reduce((a,x)=>a+N(x.q)*N(x.p),0);
+ const invKnown=has(K.food.o)||has(K.food.c);
+ const food=Math.max(0,N(K.food.o)+purch-N(K.food.c)-N(K.food.x));
+ const waste=N(K.food.w);
+ const pay=K.staff.reduce((a,s)=>a+(has(s.n)?N(s.n):(N(s.s)?1:0))*N(s.s)+N(s.ot),0);
+ const heads=K.staff.reduce((a,s)=>a+N(s.n),0);
+ const dep=K.eq.reduce((a,e)=>a+eqDep(e,K.month),0);
+ const eqMaint=K.eq.reduce((a,e)=>a+N(e.mc),0);
+ const lines=[{k:'food',l:'المواد الغذائية المستهلكة',v:food,b:K.foodB},{k:'pay',l:'الرواتب والإضافي',v:pay,b:K.payB},{k:'dep',l:'الإهلاك',v:dep,b:K.depB},...K.ox.map(x=>({k:x.k,l:x.l,v:N(x.v),b:x.b}))];
+ const tot=lines.reduce((a,x)=>a+x.v,0);
+ const util=['elec','water','gas'].reduce((a,k)=>a+N(K.ox.find(x=>x.k===k)?.v),0);
+ const meals=br.reduce((a,b)=>a+b.meals,0),eqT=br.reduce((a,b)=>a+b.eq,0);
+ const sum=k=>br.reduce((a,b)=>a+(k==='meals'?b.eq:b[k]),0);
+ br.forEach(b=>{b.cost=0;b.parts={}});let unal=0;
+ lines.forEach(x=>{if(!x.v)return;let k=x.b||'meals',s=sum(k);if(!s){k='meals';s=sum(k)}if(!s){unal+=x.v;return}
+  br.forEach(b=>{const v=x.v*(k==='meals'?b.eq:b[k])/s;b.cost+=v;b.parts[x.k]=v})});
+ br.forEach(b=>{b.share=tot?b.cost/tot*100:0;b.cpm=b.meals?b.cost/b.meals:null;const ce=b.eq?b.cost/b.eq:null;b.cB=ce===null||!b.b?null:ce*w.b;b.cL=ce===null||!b.l?null:ce*w.l;b.cD=ce===null||!b.d?null:ce*w.d});
+ const evS=K_EVAL.reduce((a,[,m],i)=>a+Math.min(m,Math.max(0,N(K.ev[i]))),0),evN=K_EVAL.filter((_,i)=>has(K.ev[i])).length;
+ const budget=N(K.budget),fb=N(K.fbudget);
+ return {w,br,purch,invKnown,food,waste,pay,heads,dep,eqMaint,lines,tot,util,meals,eqT,unal,
+  cpm:meals?tot/meals:null,fpm:meals?food/meals:null,ppm:meals?pay/meals:null,upm:meals?util/meals:null,
+  foodPct:tot?food/tot*100:null,payPct:tot?pay/tot*100:null,wastePct:food?waste/food*100:null,
+  ev:evN?evS:null,evN,budget,fb,var:budget?tot-budget:null,varPct:budget?(tot-budget)/budget*100:null,fvar:fb?food-fb:null,
+  mpd:N(K.days)?meals/N(K.days):null}}
+const kin=(p,v,t='n',ph='')=>`<input data-kp="${p}" ${t==='n'?'type="number" inputmode="decimal" step="any" min="0"':t==='d'?'type="date"':t==='m'?'type="month"':''} value="${esc(v)}" ${ph?`placeholder="${esc(ph)}"`:''}>`;
+const ksel=(p,v,opts)=>`<select data-kp="${p}">${opts.map(o=>{const [k,l]=Array.isArray(o)?o:[o,o];return `<option value="${esc(k)}" ${String(v)===String(k)?'selected':''}>${esc(l)}</option>`}).join('')}</select>`;
+const kbSel=(p,v)=>ksel(p,v,KB);
+function kStrip(c){return `<div class="kst">${[['إجمالي تكلفة التشغيل',fm(c.tot),'ريال / شهر'],['تكلفة الوجبة الواحدة',fm(c.cpm,2),'ريال'],['تكلفة الطعام للوجبة',fm(c.fpm,2),'ريال'],['إجمالي الوجبات',fm(c.meals),'وجبة / شهر'],['الرواتب من التكلفة',c.payPct===null?'–':fm(c.payPct,1)+'%',''],['تقييم الشيف',c.ev===null?'–':fm(c.ev),'من 100']].map(([l,v,u])=>`<div><small>${l}</small><b>${v}</b><span class="mut">${u}</span></div>`).join('')}</div>`}
+function vKit(){const K=kitGet(),c=kcalc(K);
+ let h=`<section class="pn" style="margin-bottom:12px"><div class="tools"><h2 style="margin:0;flex:1 1 220px">تدقيق المطبخ والشيف والتكاليف</h2><button class="btn" data-tab="q" data-kdep="KIT">أسئلة تدقيق المطبخ</button><button class="btn" data-kact="csv">تنزيل Excel (CSV)</button></div>
+ <p class="note">أدخل بيانات شهر واحد. الشيف يدخل الوجبات والمواد والهدر، والمالية تدخل المصروفات، ثم تظهر التكلفة الحقيقية لكل وجبة ولكل فندق في "النتائج والتوزيع".</p><div id="kstrip">${kStrip(c)}</div></section>
+ ${A.fb?'':`<div class="banner"><span style="flex:1 1 220px">أسئلة تدقيق المطبخ لا تُحتسب في النتيجة لأن خيار "الفندق فيه مطعم أو إفطار" غير مفعّل.</span><button class="btn pri" data-kact="fbon">تفعيل</button></div>`}
+ <div class="cfgnav">${KS.map(([k,l])=>`<button data-ks="${k}" class="${ks===k?'on':''}">${l}</button>`).join('')}</div>`;
+ if(ks==='info'){h+=`<section class="pn"><h2>بيانات المطبخ والتشغيل</h2><div class="grid2">
+  <label class="f"><span>طبيعة المطبخ</span>${ksel('type',K.type,[['','اختر'],'مطبخ مركزي واحد يخدم الفنادق','كل فندق لديه مطبخه والإدارة والتكاليف مشتركة','مطبخ مركزي مع مطابخ مساندة في بعض الفنادق'])}</label>
+  <label class="f"><span>الوجبات التي يقدمها المطعم</span>${ksel('meals',K.meals,[['','اختر'],'الإفطار فقط','الإفطار والغداء والعشاء','تختلف الوجبات من فندق لآخر'])}</label>
+  <label class="f"><span>شهر البيانات</span>${kin('month',K.month,'m')}</label>
+  <label class="f"><span>أيام التشغيل في الشهر</span>${kin('days',K.days)}</label>
+  <label class="f"><span>الطاقة الإنتاجية القصوى يومياً (وجبة)</span>${kin('cap',K.cap)}</label>
+  <label class="f"><span>وجبات للموظفين؟</span>${ksel('staffMeals',K.staffMeals,[['','–'],'نعم','لا'])}</label>
+  <label class="f"><span>خدمة روم سيرفس؟</span>${ksel('rs',K.rs,[['','–'],'نعم','لا'])}</label>
+  <label class="f"><span>يُنقل الطعام بين الفنادق؟</span>${ksel('move',K.move,[['','–'],'نعم','لا'])}</label>
+  <label class="f"><span>ميزانية التشغيل الشهرية (ريال)</span>${kin('budget',K.budget)}</label>
+  <label class="f"><span>ميزانية المواد الغذائية الشهرية (ريال)</span>${kin('fbudget',K.fbudget)}</label></div></section>
+  <section class="pn" style="margin-top:12px"><h2>الفروع وعدد الوجبات الشهرية</h2>
+  <p class="note">سجل لكل فندق مستقل. عمود الساعات والطاقة والمساحة أسس توزيع للمصروفات المشتركة (اتركها فارغة إن لم تُستخدم). متوسط الطاقة اليومي: ${c.mpd===null?'–':fm(c.mpd)} وجبة${N(K.cap)&&c.mpd!==null?` من ${fm(N(K.cap))} (${fm(c.mpd/N(K.cap)*100)}%)`:''}.</p>
+  <div class="grid2" style="max-width:640px"><label class="f"><span>وزن الإفطار (وجبة مكافئة)</span>${kin('w.b',K.w.b)}</label><label class="f"><span>وزن الغداء</span>${kin('w.l',K.w.l)}</label><label class="f"><span>وزن العشاء</span>${kin('w.d',K.w.d)}</label></div>
+  <p class="note">الوزن يعكس أن الغداء والعشاء أعلى كلفة من الإفطار. 1.5 تعني أن وجبة الغداء تعادل وجبة ونصف إفطار في توزيع التكلفة.</p>
+  <div class="scroll"><table class="ktb"><thead><tr><th>الفرع</th><th>إفطار</th><th>غداء</th><th>عشاء</th><th>متوسط النزلاء</th><th>ساعات العمل</th><th>الطاقة</th><th>المساحة/الاستخدام</th></tr></thead><tbody>
+  ${K.br.map((b,i)=>`<tr><td>${kin(`br.${i}.n`,b.n,'t')}</td>${['b','l','d','g','h','e','u'].map(k=>`<td>${kin(`br.${i}.${k}`,b[k])}</td>`).join('')}</tr>`).join('')}
+  <tr class="kto"><td>الإجمالي</td><td data-kv="sb">${fm(c.br.reduce((a,b)=>a+b.b,0))}</td><td data-kv="sl">${fm(c.br.reduce((a,b)=>a+b.l,0))}</td><td data-kv="sd">${fm(c.br.reduce((a,b)=>a+b.d,0))}</td><td colspan="4" data-kv="sm">${fm(c.meals)} وجبة</td></tr></tbody></table></div></section>`}
+ if(ks==='staff'){h+=`<section class="pn"><div class="tools"><h2 style="margin:0;flex:1 1 200px">الشيف والعمالة والرواتب</h2><button class="btn pri" data-kact="addstaff">إضافة وظيفة</button></div>
+  <p class="note">الراتب للفرد شهرياً شاملاً البدلات. السكن والإعاشة والتدريب تُدخل في "التكاليف التشغيلية" حتى لا تُحتسب مرتين.</p>
+  <div class="scroll"><table class="ktb"><thead><tr><th>الوظيفة</th><th>الاسم</th><th>العدد</th><th>راتب الفرد</th><th>الإضافي (قيمة)</th><th>ساعات العمل اليومية</th><th>الإجمالي</th><th></th></tr></thead><tbody>
+  ${K.staff.map((s,i)=>`<tr><td>${kin(`staff.${i}.r`,s.r,'t')}</td><td>${kin(`staff.${i}.nm`,s.nm,'t')}</td><td>${kin(`staff.${i}.n`,s.n)}</td><td>${kin(`staff.${i}.s`,s.s)}</td><td>${kin(`staff.${i}.ot`,s.ot)}</td><td>${kin(`staff.${i}.hr`,s.hr)}</td><td class="nu" data-kv="st${i}">${fm((has(s.n)?N(s.n):(N(s.s)?1:0))*N(s.s)+N(s.ot))}</td><td><button class="ib x" data-kact="delrow" data-kl="staff" data-ki="${i}" aria-label="حذف">✕</button></td></tr>`).join('')}
+  <tr class="kto"><td colspan="2">الإجمالي</td><td data-kv="heads">${fm(c.heads)}</td><td colspan="3"></td><td class="nu" data-kv="pay">${fm(c.pay)}</td><td></td></tr></tbody></table></div>
+  <label class="f" style="margin-top:12px;max-width:360px"><span>أساس توزيع الرواتب على الفروع</span>${kbSel('payB',K.payB)}</label></section>`}
+ if(ks==='food'){h+=`<section class="pn"><h2>المواد الغذائية والمخزون</h2>
+  <p class="note">تكلفة المواد المستهلكة = مخزون أول المدة + المشتريات − مخزون آخر المدة − التحويلات والمرتجعات. لا تُحتسب كل المشتريات كمستهلكات في نفس الشهر.</p>
+  <div class="scroll"><table class="ktb"><thead><tr><th>المادة</th><th>الكمية الشهرية</th><th>سعر الوحدة</th><th>إجمالي التكلفة</th><th></th></tr></thead><tbody>
+  ${K.food.it.map((x,i)=>`<tr><td>${kin(`food.it.${i}.t`,x.t,'t')}</td><td>${kin(`food.it.${i}.q`,x.q)}</td><td>${kin(`food.it.${i}.p`,x.p)}</td><td class="nu" data-kv="fi${i}">${fm(N(x.q)*N(x.p),2)}</td><td><button class="ib x" data-kact="delrow" data-kl="food.it" data-ki="${i}" aria-label="حذف">✕</button></td></tr>`).join('')}
+  <tr class="kto"><td colspan="3">إجمالي المشتريات</td><td class="nu" data-kv="purch">${fm(c.purch,2)}</td><td></td></tr></tbody></table></div>
+  <button class="btn" style="margin-top:8px" data-kact="addfood">إضافة مادة</button>
+  <div class="grid2" style="margin-top:14px">
+  <label class="f"><span>مخزون أول المدة (ريال)</span>${kin('food.o',K.food.o)}</label>
+  <label class="f"><span>مخزون آخر المدة (ريال)</span>${kin('food.c',K.food.c)}</label>
+  <label class="f"><span>تحويلات ومرتجعات للموردين (ريال)</span>${kin('food.x',K.food.x)}</label>
+  <label class="f"><span>قيمة الهدر والتالف المسجل (ريال)</span>${kin('food.w',K.food.w)}</label>
+  <label class="f"><span>عدد الوجبات المرتجعة</span>${kin('food.ret',K.food.ret)}</label>
+  <label class="f"><span>أساس توزيع تكلفة الطعام</span>${kbSel('foodB',K.foodB)}</label></div>
+  <div class="kst" style="margin-top:12px"><div><small>تكلفة المواد المستهلكة</small><b data-kv="food">${fm(c.food,2)}</b></div><div><small>الهدر من المستهلك</small><b data-kv="wpct">${c.wastePct===null?'–':fm(c.wastePct,1)+'%'}</b></div><div><small>تكلفة الطعام للوجبة</small><b data-kv="fpm">${fm(c.fpm,2)}</b></div></div>
+  ${c.invKnown?'':'<p class="note">لم يُدخل مخزون أول وآخر المدة، فالمستهلك محسوب من المشتريات فقط وقد لا يكون دقيقاً.</p>'}</section>`}
+ if(ks==='opex'){h+=`<section class="pn"><div class="tools"><h2 style="margin:0;flex:1 1 200px">التكاليف التشغيلية غير الغذائية</h2><button class="btn pri" data-kact="addox">إضافة بند</button></div>
+  <p class="note">لكل بند قيمة شهرية وأساس توزيع على الفروع. ارفق الإثبات (فاتورة أو قراءة عداد) في خانة المرجع، وصور الفواتير في أسئلة تدقيق المطبخ.</p>
+  <div class="scroll"><table class="ktb"><thead><tr><th>البند</th><th>القيمة الشهرية</th><th>أساس التوزيع</th><th>المرجع / الإثبات</th><th></th></tr></thead><tbody>
+  ${K.ox.map((x,i)=>`<tr><td>${kin(`ox.${i}.l`,x.l,'t')}</td><td>${kin(`ox.${i}.v`,x.v)}</td><td>${kbSel(`ox.${i}.b`,x.b)}</td><td>${kin(`ox.${i}.ev`,x.ev,'t',(K_OPEX.find(o=>o[0]===x.k)||[])[3]||'')}</td><td><button class="ib x" data-kact="delrow" data-kl="ox" data-ki="${i}" aria-label="حذف">✕</button></td></tr>`).join('')}
+  <tr class="kto"><td>الإهلاك (من المعدات)</td><td class="nu" data-kv="dep">${fm(c.dep,2)}</td><td>${kbSel('depB',K.depB)}</td><td class="mut">يُحسب تلقائياً</td><td></td></tr></tbody></table></div>
+  <div class="kst" style="margin-top:12px"><div><small>الكهرباء والمياه والغاز</small><b data-kv="util">${fm(c.util,2)}</b></div><div><small>للوجبة الواحدة</small><b data-kv="upm">${fm(c.upm,2)}</b></div></div></section>`}
+ if(ks==='eq'){h+=`<section class="pn"><div class="tools"><h2 style="margin:0;flex:1 1 200px">المعدات والأصول والإهلاك</h2><button class="btn pri" data-kact="addeq">إضافة أصل</button></div>
+  <p class="note">الإهلاك الشهري بالقسط الثابت = القيمة ÷ (العمر الإنتاجي بالسنوات × 12)، ويتوقف بعد انتهاء العمر. الإهلاك ليس مصروفاً نقدياً. المعدات المستأجرة لا تُهلك، وإيجارها يُدخل في التكاليف التشغيلية.</p>
+  <div class="scroll"><table class="ktb"><thead><tr><th>الأصل</th><th>العدد</th><th>الحالة</th><th>تاريخ الشراء</th><th>القيمة</th><th>العمر (سنة)</th><th>ضمان</th><th>صيانة سنوية</th><th>مستأجر</th><th>إهلاك شهري</th><th></th></tr></thead><tbody>
+  ${K.eq.map((e,i)=>`<tr><td>${kin(`eq.${i}.t`,e.t,'t')}</td><td>${kin(`eq.${i}.n`,e.n)}</td><td>${ksel(`eq.${i}.st`,e.st,['يعمل','يحتاج صيانة','متوقف'])}</td><td>${kin(`eq.${i}.dt`,e.dt,'d')}</td><td>${kin(`eq.${i}.v`,e.v)}</td><td>${kin(`eq.${i}.life`,e.life)}</td><td>${ksel(`eq.${i}.wr`,e.wr,[['','–'],'ساري','منتهي'])}</td><td>${kin(`eq.${i}.mc`,e.mc)}</td><td>${ksel(`eq.${i}.rent`,e.rent,[['','لا'],['1','نعم']])}</td><td class="nu" data-kv="ed${i}">${fm(eqDep(e,K.month),2)}</td><td><button class="ib x" data-kact="delrow" data-kl="eq" data-ki="${i}" aria-label="حذف">✕</button></td></tr>`).join('')}
+  <tr class="kto"><td colspan="9">إجمالي الإهلاك الشهري</td><td class="nu" data-kv="dep2">${fm(c.dep,2)}</td><td></td></tr></tbody></table></div>
+  <p class="note">معدات متوقفة: <b>${K.eq.filter(e=>e.st==='متوقف').length}</b> · تحتاج صيانة: <b>${K.eq.filter(e=>e.st==='يحتاج صيانة').length}</b>. سجّل أعطالها في تبويب الصيانة.</p></section>`}
+ if(ks==='eval'){h+=`<section class="pn"><h2>تقييم أداء الشيف (من 100)</h2><p class="note">يقيّمه مدير التشغيل. الدرجة لا تتجاوز الحد الأعلى لكل عنصر.</p>
+  ${K_EVAL.map(([t,m],i)=>`<div class="kp" style="grid-template-columns:minmax(0,1fr) 7em 4em"><span>${esc(t)}</span><input type="number" inputmode="decimal" step="any" min="0" max="${m}" data-kp="ev.${i}" value="${esc(K.ev[i])}"><span class="mut">من ${m}</span></div>`).join('')}
+  <div class="kp" style="grid-template-columns:minmax(0,1fr) auto"><b>الإجمالي</b><b class="big" style="font-size:32px" data-kv="ev">${c.ev===null?'–':fm(c.ev)}</b></div>
+  <label class="f" style="margin-top:10px"><span>ملاحظات التقييم وأبرز المشكلات التي يواجهها الشيف مع المشتريات والصيانة والإدارات</span><textarea rows="4" data-kp="evn">${esc(K.evn)}</textarea></label></section>`}
+ if(ks==='res'){const mx=Math.max(1,...c.br.map(b=>b.cost));
+  h+=`<section class="pn"><h2>تفصيل التكلفة الشهرية</h2><div class="scroll"><table><thead><tr><th>البند</th><th class="nu">القيمة</th><th class="nu">من الإجمالي</th><th class="nu">للوجبة</th><th>أساس التوزيع</th></tr></thead><tbody>
+  ${c.lines.filter(x=>x.v).map(x=>`<tr><td>${esc(x.l)}</td><td class="nu">${fm(x.v,2)}</td><td class="nu">${c.tot?fm(x.v/c.tot*100,1)+'%':'–'}</td><td class="nu">${c.meals?fm(x.v/c.meals,2):'–'}</td><td class="mut">${esc((KB.find(k=>k[0]===x.b)||KB[0])[1])}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">لم تُدخل تكاليف بعد.</td></tr>'}
+  <tr class="kto"><td>الإجمالي</td><td class="nu">${fm(c.tot,2)}</td><td></td><td class="nu">${fm(c.cpm,2)}</td><td></td></tr></tbody></table></div>
+  ${c.unal?`<div class="warn">${fm(c.unal,2)} ريال لم تُوزّع لأن أساس التوزيع فارغ. أدخل عدد الوجبات للفروع.</div>`:''}
+  <div class="kst" style="margin-top:12px">${[['نسبة تكلفة الطعام',c.foodPct===null?'–':fm(c.foodPct,1)+'%'],['نسبة الرواتب',c.payPct===null?'–':fm(c.payPct,1)+'%'],['رواتب لكل وجبة',fm(c.ppm,2)],['مرافق لكل وجبة',fm(c.upm,2)],['الهدر والتالف',fm(c.waste,2)],['الإهلاك الشهري',fm(c.dep,2)],['الفرق عن الميزانية',c.var===null?'–':(c.var>0?'+':'')+fm(c.var)+' ('+fm(c.varPct,1)+'%)'],['فرق المواد عن ميزانيتها',c.fvar===null?'–':(c.fvar>0?'+':'')+fm(c.fvar)]].map(([l,v])=>`<div><small>${l}</small><b>${v}</b></div>`).join('')}</div></section>
+  <section class="pn" style="margin-top:12px"><h2>توزيع التكلفة على الفنادق الثمانية</h2><p class="note">كل بند يُوزّع حسب أساسه (الوجبات المكافئة، الساعات، الطاقة، المساحة) لا بالتساوي. تكلفة الإفطار والغداء والعشاء محسوبة بأوزان الوجبات.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>الفرع</th><th class="nu">الوجبات</th><th style="width:22%">التكلفة</th><th class="nu">النسبة</th><th class="nu">للوجبة</th><th class="nu">الإفطار</th><th class="nu">الغداء</th><th class="nu">العشاء</th></tr></thead><tbody>
+  ${c.br.map(b=>`<tr><td data-l="الفرع"><b>${esc(b.n)}</b></td><td data-l="الوجبات" class="nu">${fm(b.meals)}</td><td data-l="التكلفة">${fm(b.cost)}<div class="bar"><i style="width:${b.cost/mx*100}%"></i></div></td><td data-l="النسبة" class="nu">${fm(b.share,1)}%</td><td data-l="للوجبة" class="nu">${fm(b.cpm,2)}</td><td data-l="الإفطار" class="nu">${fm(b.cB,2)}</td><td data-l="الغداء" class="nu">${fm(b.cL,2)}</td><td data-l="العشاء" class="nu">${fm(b.cD,2)}</td></tr>`).join('')}
+  <tr class="kto"><td>الإجمالي</td><td class="nu">${fm(c.meals)}</td><td>${fm(c.tot)}</td><td class="nu">100%</td><td class="nu">${fm(c.cpm,2)}</td><td colspan="3"></td></tr></tbody></table></div>
+  ${(()=>{const v=c.br.filter(b=>b.cpm!==null);if(v.length<2)return '';v.sort((a,b)=>b.cpm-a.cpm);return `<p class="note">أعلى تكلفة للوجبة: <b>${esc(v[0].n)}</b> (${fm(v[0].cpm,2)}) · أقلها: <b>${esc(v.at(-1).n)}</b> (${fm(v.at(-1).cpm,2)}).</p>`})()}
+  <label class="f" style="margin-top:10px"><span>ملاحظات المدقق على المطبخ والتكاليف</span><textarea rows="4" data-kp="note">${esc(K.note)}</textarea></label></section>`}
+ $('v-kit').innerHTML=h}
+function kitUpd(){const K=kitGet(),c=kcalc(K);const s=$('kstrip');if(s)s.innerHTML=kStrip(c);
+ const V={sb:fm(c.br.reduce((a,b)=>a+b.b,0)),sl:fm(c.br.reduce((a,b)=>a+b.l,0)),sd:fm(c.br.reduce((a,b)=>a+b.d,0)),sm:fm(c.meals)+' وجبة',heads:fm(c.heads),pay:fm(c.pay),purch:fm(c.purch,2),food:fm(c.food,2),wpct:c.wastePct===null?'–':fm(c.wastePct,1)+'%',fpm:fm(c.fpm,2),dep:fm(c.dep,2),dep2:fm(c.dep,2),util:fm(c.util,2),upm:fm(c.upm,2),ev:c.ev===null?'–':fm(c.ev)};
+ K.staff.forEach((s,i)=>V['st'+i]=fm((has(s.n)?N(s.n):(N(s.s)?1:0))*N(s.s)+N(s.ot)));K.food.it.forEach((x,i)=>V['fi'+i]=fm(N(x.q)*N(x.p),2));K.eq.forEach((e,i)=>V['ed'+i]=fm(eqDep(e,K.month),2));
+ document.querySelectorAll('#v-kit [data-kv]').forEach(el=>{if(V[el.dataset.kv]!==undefined)el.textContent=V[el.dataset.kv]})}
+function kitRows(){const K=kitGet(),c=kcalc(K),r=[['تدقيق المطبخ والشيف والتكاليف'],['الفندق / الجهة',A.hotel],['الشهر',K.month],['طبيعة المطبخ',K.type],['الوجبات',K.meals],[]];
+ r.push(['البند','القيمة الشهرية','النسبة %','للوجبة']);c.lines.forEach(x=>r.push([x.l,x.v.toFixed(2),c.tot?(x.v/c.tot*100).toFixed(1):'',c.meals?(x.v/c.meals).toFixed(2):'']));r.push(['الإجمالي',c.tot.toFixed(2),'',c.cpm===null?'':c.cpm.toFixed(2)]);
+ r.push([],['الفرع','إفطار','غداء','عشاء','إجمالي الوجبات','التكلفة الموزعة','النسبة %','تكلفة الوجبة','تكلفة الإفطار','تكلفة الغداء','تكلفة العشاء']);
+ c.br.forEach(b=>r.push([b.n,b.b,b.l,b.d,b.meals,b.cost.toFixed(2),b.share.toFixed(1),b.cpm===null?'':b.cpm.toFixed(2),b.cB===null?'':b.cB.toFixed(2),b.cL===null?'':b.cL.toFixed(2),b.cD===null?'':b.cD.toFixed(2)]));
+ r.push([],['المؤشر','القيمة'],['تكلفة الطعام للوجبة',c.fpm===null?'':c.fpm.toFixed(2)],['نسبة الرواتب %',c.payPct===null?'':c.payPct.toFixed(1)],['الرواتب لكل وجبة',c.ppm===null?'':c.ppm.toFixed(2)],['الكهرباء والمياه والغاز لكل وجبة',c.upm===null?'':c.upm.toFixed(2)],['الهدر والتالف',c.waste],['الإهلاك الشهري',c.dep.toFixed(2)],['الميزانية',c.budget||''],['الفرق عن الميزانية',c.var===null?'':c.var.toFixed(2)],['تقييم الشيف من 100',c.ev??'']);
+ r.push([],['الوظيفة','الاسم','العدد','راتب الفرد','الإضافي']);K.staff.forEach(s=>r.push([s.r,s.nm,s.n,s.s,s.ot]));
+ r.push([],['المادة','الكمية','سعر الوحدة','الإجمالي']);K.food.it.forEach(x=>r.push([x.t,x.q,x.p,(N(x.q)*N(x.p)).toFixed(2)]));
+ r.push([],['الأصل','العدد','الحالة','تاريخ الشراء','القيمة','العمر','إهلاك شهري']);K.eq.forEach(e=>r.push([e.t,e.n,e.st,e.dt,e.v,e.life,eqDep(e,K.month).toFixed(2)]));
+ r.push([],['عنصر تقييم الشيف','الدرجة','من']);K_EVAL.forEach(([t,m],i)=>r.push([t,K.ev[i]??'',m]));return r}
+/* maintenance */
+const mDays=w=>{if(!has(w.op))return null;const a=new Date(w.op),b=has(w.cl)?new Date(w.cl):new Date();const d=(b-a)/864e5;return isFinite(d)&&d>=0?d:null};
+function mcalc(){const M=mntGet(),wo=M.wo.filter(w=>has(w.t)||has(w.loc));const cl=wo.filter(w=>w.st==='مغلق'&&has(w.op)&&has(w.cl));
+ const avg=cl.length?cl.reduce((a,w)=>a+mDays(w),0)/cl.length:null;
+ return {n:wo.length,open:wo.filter(w=>w.st!=='مغلق').length,crit:wo.filter(w=>w.st!=='مغلق'&&w.p==='حرجة').length,late:wo.filter(w=>w.st!=='مغلق'&&(mDays(w)??0)>3).length,cost:wo.reduce((a,w)=>a+N(w.cost),0),avg,cat:M_CAT.map(c=>[c,wo.filter(w=>w.cat===c).length]).filter(x=>x[1]),wo}}
+function mStats(m){m=m||mcalc();return `<div class="kst">${[['البلاغات',m.n],['المفتوحة',m.open],['حرجة مفتوحة',m.crit],['متأخرة',m.late],['متوسط الإغلاق',m.avg===null?'–':fm(m.avg,1)+' يوم'],['تكلفة الصيانة',fm(m.cost)]].map(([l,v])=>`<div><small>${l}</small><b>${v}</b></div>`).join('')}</div>${m.cat.length?`<p class="note">حسب النوع: ${m.cat.map(([c,n])=>`${esc(c)} ${n}`).join(' · ')}</p>`:''}`}
+function vMnt(){const M=mntGet(),m=mcalc();const brs=A.kit?A.kit.br.map(b=>b.n).filter(Boolean):[];
+ $('v-mnt').innerHTML=`<section class="pn" style="margin-bottom:12px"><div class="tools"><h2 style="margin:0;flex:1 1 220px">الصيانة</h2><button class="btn pri" data-mact="add">إضافة بلاغ صيانة</button><button class="btn" data-tab="q" data-kdep="ENG">أسئلة تدقيق الصيانة</button>${m.avg!==null?`<button class="btn" data-mact="kpi">نقل متوسط الإغلاق إلى المؤشرات</button>`:''}</div>
+ <p class="note">سجّل البلاغات التي رأيتها أو طلبتها أثناء الزيارة. زمن الإغلاق يُحسب من تاريخ الفتح إلى الإغلاق، والبلاغ المفتوح أكثر من 3 أيام يُعد متأخراً.</p>
+ <div id="mstat">${mStats(m)}</div></section>
+ <section class="pn" style="margin-bottom:12px"><h2>سجل بلاغات الصيانة</h2><div class="scroll"><table class="stack ktb"><thead><tr><th>رقم البلاغ</th><th>الفرع / الموقع</th><th>وصف العطل</th><th>النوع</th><th>الأولوية</th><th>الحالة</th><th>تاريخ الفتح</th><th>تاريخ الإغلاق</th><th>التكلفة</th><th>المسؤول</th><th></th></tr></thead><tbody>
+ ${M.wo.map((w,i)=>`<tr><td data-l="رقم البلاغ">${kin(`wo.${i}.no`,w.no,'t')}</td><td data-l="الفرع / الموقع"><input data-mp="wo.${i}.loc" value="${esc(w.loc)}" list="mbr" placeholder="مثال: الفندق 2 – غرفة 105"></td><td data-l="الوصف"><textarea rows="1" data-mp="wo.${i}.t">${esc(w.t)}</textarea></td><td data-l="النوع">${ksel(`wo.${i}.cat`,w.cat,M_CAT)}</td><td data-l="الأولوية">${ksel(`wo.${i}.p`,w.p,['حرجة','عالية','متوسطة','منخفضة'])}</td><td data-l="الحالة">${ksel(`wo.${i}.st`,w.st,M_ST)}</td><td data-l="الفتح">${kin(`wo.${i}.op`,w.op,'d')}</td><td data-l="الإغلاق">${kin(`wo.${i}.cl`,w.cl,'d')}</td><td data-l="التكلفة">${kin(`wo.${i}.cost`,w.cost)}</td><td data-l="المسؤول">${kin(`wo.${i}.who`,w.who,'t')}</td><td><button class="ib x" data-mact="del" data-ki="${i}" aria-label="حذف">✕</button></td></tr>`).join('').replaceAll('data-kp=','data-mp=')||'<tr><td colspan="11" class="mut">لا توجد بلاغات بعد.</td></tr>'}
+ </tbody></table></div><datalist id="mbr">${brs.map(b=>`<option value="${esc(b)}">`).join('')}</datalist></section>
+ <section class="pn"><h2>ملاحظات الصيانة</h2><div class="grid2">
+ <label class="f"><span>ملاحظات المدقق على قسم الصيانة (مساحة حرة)</span><textarea rows="10" data-mp="note" placeholder="اكتب هنا ملاحظاتك من الجولة: حالة غرف الكهرباء والميكانيكا، التكييف، التسربات، المصاعد، مطابخ الفروع...">${esc(M.note)}</textarea></label>
+ <label class="f"><span>الصيانة الوقائية والخطة المقترحة</span><textarea rows="10" data-mp="pm" placeholder="البرنامج الوقائي الحالي، ما ينقصه، والمطلوب خلال 30 / 60 / 90 يوماً">${esc(M.pm)}</textarea></label></div></section>`}
+function kitRep(){const R=C.rep;let h='';const pill=(c,l)=>`<span class="pill ${c}">${esc(l)}</span>`;
+ if(R.kit!==false&&A.kit){const K=A.kit,c=kcalc(K);if(c.tot||c.meals||c.ev!==null){
+  h+=`<section class="brk"><h2>تدقيق المطبخ والشيف والتكاليف</h2><p>${[K.type,K.meals,K.month?'شهر '+K.month:''].filter(Boolean).map(esc).join(' · ')}</p>
+  <div class="stats">${[[fm(c.tot),'إجمالي تكلفة التشغيل'],[fm(c.cpm,2),'تكلفة الوجبة'],[fm(c.fpm,2),'تكلفة الطعام للوجبة'],[fm(c.meals),'وجبات الشهر'],[c.payPct===null?'–':fm(c.payPct,1)+'%','الرواتب من التكلفة'],[c.ev===null?'–':fm(c.ev),'تقييم الشيف']].map(([v,l])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+  <h3>تفصيل التكلفة</h3><div class="sc"><table><thead><tr><th>البند</th><th class="nu">القيمة</th><th class="nu">النسبة</th><th class="nu">للوجبة</th></tr></thead><tbody>${c.lines.filter(x=>x.v).map(x=>`<tr><td>${esc(x.l)}</td><td class="nu">${fm(x.v,2)}</td><td class="nu">${c.tot?fm(x.v/c.tot*100,1)+'%':'–'}</td><td class="nu">${c.meals?fm(x.v/c.meals,2):'–'}</td></tr>`).join('')}<tr><td><b>الإجمالي</b></td><td class="nu"><b>${fm(c.tot,2)}</b></td><td></td><td class="nu"><b>${fm(c.cpm,2)}</b></td></tr></tbody></table></div>
+  ${c.budget?`<p class="nt">الميزانية ${fm(c.budget)}، والفرق ${c.var>0?'+':''}${fm(c.var)} (${fm(c.varPct,1)}%).</p>`:''}${c.waste?`<p class="nt">الهدر والتالف ${fm(c.waste)} ريال${c.wastePct!==null?` (${fm(c.wastePct,1)}% من المواد المستهلكة)`:''}.</p>`:''}
+  ${c.meals?`<h3>توزيع التكلفة على الفنادق</h3><div class="sc"><table><thead><tr><th>الفرع</th><th class="nu">الوجبات</th><th class="nu">التكلفة</th><th class="nu">النسبة</th><th class="nu">للوجبة</th><th class="nu">الإفطار</th><th class="nu">الغداء</th><th class="nu">العشاء</th></tr></thead><tbody>${c.br.filter(b=>b.meals||b.cost).map(b=>`<tr><td>${esc(b.n)}</td><td class="nu">${fm(b.meals)}</td><td class="nu">${fm(b.cost)}</td><td class="nu">${fm(b.share,1)}%</td><td class="nu">${fm(b.cpm,2)}</td><td class="nu">${fm(b.cB,2)}</td><td class="nu">${fm(b.cL,2)}</td><td class="nu">${fm(b.cD,2)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${c.ev!==null?`<h3>تقييم الشيف: ${fm(c.ev)} من 100</h3>${K_EVAL.map(([t,m],i)=>has(K.ev[i])?`<div class="dr2"><span>${esc(t)}</span><span class="bar"><i style="width:${Math.min(100,N(K.ev[i])/m*100)}%;background:${CCOL(N(K.ev[i])/m*100)}"></i></span><b>${fm(N(K.ev[i]))}/${m}</b></div>`:'').join('')}${K.evn?`<p class="own">${esc(K.evn).replace(/\n/g,'<br>')}</p>`:''}`:''}
+  ${K.note?`<h3>ملاحظات المدقق</h3><p class="own">${esc(K.note).replace(/\n/g,'<br>')}</p>`:''}</section>`}}
+ if(R.mnt!==false&&A.mnt){const M=A.mnt,m=mcalc();if(m.n||has(M.note)||has(M.pm)){const op=m.wo.filter(w=>w.st!=='مغلق').sort((a,b)=>(PO[a.p]??9)-(PO[b.p]??9));
+  h+=`<section><h2>الصيانة</h2>${m.n?`<div class="stats">${[[m.n,'بلاغات'],[m.open,'مفتوحة'],[m.crit,'حرجة مفتوحة'],[m.late,'متأخرة'],[m.avg===null?'–':fm(m.avg,1),'متوسط الإغلاق (يوم)'],[fm(m.cost),'التكلفة']].map(([v,l])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>`:''}
+  ${op.length?`<h3>البلاغات المفتوحة</h3><div class="sc"><table><thead><tr><th>الأولوية</th><th>البلاغ</th><th>الموقع</th><th>النوع</th><th>الحالة</th><th>مفتوح منذ</th><th>المسؤول</th></tr></thead><tbody>${op.map(w=>`<tr><td>${pill({'حرجة':'r','عالية':'a'}[w.p]||'b',w.p||'')}</td><td>${esc(w.no?w.no+' · ':'')}${esc(w.t)}</td><td>${esc(w.loc)}</td><td>${esc(w.cat)}</td><td>${esc(w.st)}</td><td class="nu">${mDays(w)===null?'–':fm(mDays(w))+' يوم'}</td><td>${esc(w.who)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${has(M.note)?`<h3>ملاحظات الصيانة</h3><p class="own">${esc(M.note).replace(/\n/g,'<br>')}</p>`:''}${has(M.pm)?`<h3>الصيانة الوقائية والخطة</h3><p class="own">${esc(M.pm).replace(/\n/g,'<br>')}</p>`:''}</section>`}}
+ return h}
+document.body.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.kdep){dep=b.dataset.kdep;return}
+ if(b.dataset.ks){ks=b.dataset.ks;render();return}
+ const a=b.dataset.kact,ma=b.dataset.mact;
+ if(a){const K=kitGet();
+  if(a==='fbon')A.fb=true;
+  if(a==='addstaff')K.staff.push({r:'',nm:'',n:'',s:'',ot:'',hr:''});
+  if(a==='addfood')K.food.it.push({t:'',q:'',p:''});
+  if(a==='addox')K.ox.push({k:nid(),l:'',v:'',b:'meals',ev:''});
+  if(a==='addeq')K.eq.push({t:'',n:'',st:'يعمل',dt:'',v:'',life:'',wr:'',mc:'',rent:''});
+  if(a==='delrow'){if(!await ask('حذف هذا السطر؟'))return;kGetP(K,b.dataset.kl).splice(+b.dataset.ki,1)}
+  if(a==='csv'){const s='﻿'+kitRows().map(r=>r.map(c=>{c=String(c??'');return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n');const ok=await down(fname('csv').replace('تقرير تدقيق','تكاليف المطبخ'),new Blob([s],{type:'text/csv;charset=utf-8'}));if(!ok)b.textContent='التنزيل غير متاح هنا';return}
+  save();render();return}
+ if(ma){const M=mntGet();
+  if(ma==='add')M.wo.push({no:'WO-'+String(M.wo.length+1).padStart(3,'0'),loc:'',t:'',cat:M_CAT[0],p:'متوسطة',st:'مفتوح',op:today(),cl:'',cost:'',who:''});
+  if(ma==='del'){if(!await ask('حذف هذا البلاغ؟'))return;M.wo.splice(+b.dataset.ki,1)}
+  if(ma==='kpi'){const m=mcalc();if(m.avg!==null){A.kpi.resp=String(Math.round(m.avg*24));b.textContent='تم: '+A.kpi.resp+' ساعة'}save();return}
+  save();render();return}});
+document.body.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.kp!==undefined&&t.closest('#v-kit')){const K=kitGet();let v=t.value;const p=t.dataset.kp;
+  if(/^ev\.\d+$/.test(p)&&v!==''){const m=K_EVAL[+p.split('.')[1]][1];if(+v>m){v=String(m);t.value=v}}
+  kSet(K,p,v);save();kitUpd();return}
+ if(t.dataset.mp!==undefined){const M=mntGet();kSet(M,t.dataset.mp,t.value);save();const ms=$('mstat');if(ms)ms.innerHTML=mStats();return}});
 
 /* ---------- events ---------- */
 document.body.addEventListener('click',async e=>{
